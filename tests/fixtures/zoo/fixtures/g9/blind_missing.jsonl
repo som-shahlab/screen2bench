@@ -1,0 +1,2 @@
+{"ts": "2026-01-15T09:00:00Z", "type": "episode", "id": "zoo-easy-1__smoke__1", "task": "zoo-easy-1", "arm": "smoke", "sha": "zoo", "score": 1.0, "steps": 6, "ended": "2026-01-15T09:00:00Z"}
+{"ts": "2026-01-15T09:01:00Z", "type": "episode", "id": "zoo-easy-1__smoke__1", "label": "env/dead-control", "proof": "verdict.md", "blind": false}

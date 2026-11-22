@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "id": "zoo-medium-1",
+  "origin": "create",
+  "goal": "On referral R3, add a note saying \"Patient prefers morning appointments\", then fax R3 to its fax number on file with the cover note \"Urgent\".",
+  "hint": "Open the referral from the worklist; the note box is on the referral page.",
+  "start": "/",
+  "seed": 7,
+  "tier": "medium",
+  "max_steps": 40,
+  "evals": [
+    {"id": "r3-note", "type": "state_jmespath", "expr": "join(' ', referrals[?id=='R3'] | [0].notes)", "expect": "Patient prefers morning appointments", "op": "contains"},
+    {"id": "r3-sent", "type": "state_jmespath", "expr": "referrals[?id=='R3'] | [0].status", "expect": "sent", "op": "eq"},
+    {"id": "r3-sent-to-file-fax", "type": "state_jmespath", "expr": "referrals[?id=='R3'] | [0].sent_to", "expect": "555-0112", "op": "eq"},
+    {"id": "r3-cover-urgent", "type": "state_jmespath", "expr": "referrals[?id=='R3'] | [0].cover_note", "expect": "Urgent", "op": "eq"}
+  ],
+  "golden_path": "clone/golden/zoo-medium-1.json",
+  "source_eval_sha256": null,
+  "provenance": {"trace": "clone/trace/zoo.jsonl", "author": "bench-clone zoo"}
+}

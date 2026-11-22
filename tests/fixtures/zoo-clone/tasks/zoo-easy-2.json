@@ -1,0 +1,29 @@
+{
+ "id": "zoo-easy-2",
+ "goal": "Change the Display density setting to Compact.",
+ "start": "/",
+ "seed": 7,
+ "tier": "easy",
+ "max_steps": 20,
+ "origin": "create",
+ "evals": [
+  {
+   "type": "jmespath",
+   "query": "ui.density",
+   "expected_value": "compact",
+   "description": "density-compact"
+  }
+ ],
+ "golden": [
+  {
+   "click": "Settings"
+  },
+  {
+   "click": "Compact"
+  }
+ ],
+ "step_by_step": [
+  "Click Settings",
+  "Click Compact"
+ ]
+}

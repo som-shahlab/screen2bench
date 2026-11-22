@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "zoo-easy-2",
+  "origin": "create",
+  "goal": "Change the Display density setting to Compact.",
+  "hint": "The setting is under Settings in the header.",
+  "start": "/",
+  "seed": 7,
+  "tier": "easy",
+  "max_steps": 20,
+  "evals": [
+    {"id": "density-compact", "type": "state_jmespath", "expr": "ui.density", "expect": "compact", "op": "eq"}
+  ],
+  "golden_path": "clone/golden/zoo-easy-2.json",
+  "source_eval_sha256": null,
+  "provenance": {"trace": "clone/trace/zoo.jsonl", "author": "bench-clone zoo"}
+}

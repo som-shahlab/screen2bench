@@ -1,0 +1,7 @@
+{"task": "zoo-easy-1", "start": "/", "seed": 7, "steps": [
+  {"click": "Open R2", "role": "link"},
+  {"click": "Send fax", "role": "button"},
+  {"click": "Fax number", "role": "textbox"},
+  {"fill": "Fax number", "text": "555-0168"},
+  {"click": "Send", "role": "button"}
+]}

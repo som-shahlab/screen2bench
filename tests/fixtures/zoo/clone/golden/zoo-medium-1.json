@@ -1,0 +1,12 @@
+{"task": "zoo-medium-1", "start": "/", "seed": 7, "steps": [
+  {"click": "Open R3", "role": "link"},
+  {"click": "Note text", "role": "textbox"},
+  {"fill": "Note text", "text": "Patient prefers morning appointments"},
+  {"click": "Save note", "role": "button"},
+  {"click": "Send fax", "role": "button"},
+  {"click": "Fax number", "role": "textbox"},
+  {"fill": "Fax number", "text": "555-0112"},
+  {"click": "Cover note", "role": "textbox"},
+  {"fill": "Cover note", "text": "Urgent"},
+  {"click": "Send", "role": "button"}
+]}

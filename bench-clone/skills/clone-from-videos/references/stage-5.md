@@ -1,0 +1,17 @@
+# Stage 5: finish
+
+Two hard gates: the server starts and resets (server, check_env), and no recorded personal data ships (privacy_gate; commit_units.sh scrubs every commit). Every other RED (golden walks, the request's own task checker if it ships one, check_tasks, reach, look, the review) and every scoreboard gap is open work: fix it, re-check it on the new commit, and list under UNVERIFIED only what you tried and could not close, with the attempts.
+
+Done = every recorded screen type built from its frames and reachable by clicks from / (a reach run on the current commit finds its recorded text), a task per recorded workflow and as many distinct tasks as the recordings support, the full task check with no task RED (each golden replays and each wrong run fails), the server resets, the two hard gates GREEN (the server starts and resets: server, check_env; no recorded personal data ships: privacy_gate). At each stop the hook shows the scoreboard and the next gap; write DONE when it shows no gap you can still close, or at FINISH NOW after the close-out (then Complete: no with the types still open). Stop only at State: DONE, written when Done holds or as the close-out at FINISH NOW; time spent is not rewarded, and stopping early is not either. When Done holds, write State: DONE as a line of its own (nothing after DONE) and list what you did not verify under UNVERIFIED. At FINISH NOW write it after the close-out even if Done does not hold: there State: DONE records that the build is closed out (committed, the two hard gates GREEN), not that Done holds, so the next line says Complete: no with the types still open (name the open privacy or brand item there), and the rest goes under Open questions and UNVERIFIED. A second record the recordings show on a built template is seeded, never left out. STATUS.md ships with the clone: name screens by their ids (T09, s013) and records by their surrogate ids or roles, never by a person, product, vendor or organisation name or an identifier a recording shows (the privacy gate reads STATUS.md like any shipped file).
+
+0. If the request ships its own task checker (the request names its path), run it once on every task at once, in the background (Bash run_in_background) while you keep building, acting on its result when it reports (at FINISH NOW, in the foreground), on the committed tree: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/clone-from-videos/scripts/validate.py . --checker <its path>` (one checker process per task, each on its own port; it
+   writes clone/evidence/validate.txt with an `EXIT e HEAD <commit> DIRTY n` line). Each task takes minutes and prints nothing
+   while it replays wrong runs; that is normal. Fix what it names when it ends (check the fix with `quick_check.py . --fast`, seconds); a task it has not passed goes under UNVERIFIED. Without one, the full `quick_check.py .` is the check (foreground, Bash timeout 600000). Never end a turn while a background task you started is still running.
+
+1. `clone/REPORT.md`, short: Link, Pages and features, Tasks and scores, Intended quirks, Unintended quirks,
+   Walkthrough.
+2. `STATUS.md`: *Open questions* (each decision you made alone) and *UNVERIFIED*: the scoreboard table of the DONE commit, plus every RED left and every deferred step (and any critic item, if you ran critics), with its reason.
+   No identifiers in it.
+3. README.md as the request asks. Commit `report` with every folder you changed; `git status --short` then lists
+   nothing outside `clone/private/`.
+4. Write `State: DONE` in STATUS.md, commit, and stop.

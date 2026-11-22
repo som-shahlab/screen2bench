@@ -1,0 +1,5 @@
+{"ts": "2026-01-15T09:00:00Z", "type": "episode", "id": "zoo-easy-1__smoke__1", "task": "zoo-easy-1", "arm": "smoke", "sha": "zoo", "score": 1.0, "steps": 6, "ended": "2026-01-15T09:00:00Z"}
+{"ts": "2026-01-15T09:01:00Z", "type": "episode", "id": "zoo-easy-1__smoke__1", "label": "pass/clean", "proof": "verdict.md", "blind": false}
+{"ts": "2026-01-15T09:01:30Z", "type": "episode", "id": "zoo-easy-1__smoke__1", "blind_label": "pass/clean", "proof": "verdict-blind.md", "blind": true}
+{"ts": "2026-01-15T09:02:00Z", "type": "defect", "id": "D1", "class": "env/dead-control", "text": "Send fax did nothing", "episode": null, "task": "zoo-easy-1"}
+{"ts": "2026-01-15T09:03:00Z", "type": "defect", "id": "D1", "fixed_sha": "abc1234", "check": "true"}

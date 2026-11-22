@@ -1,0 +1,9 @@
+# Test dependencies, pinned to the versions the suite passes on.
+# playwright 1.42 bundles Chromium 123 (the pre-128 CSS-zoom model); the zoom tests also run on Google Chrome when installed.
+playwright==1.42.0
+jmespath==1.0.1
+pillow==10.2.0
+numpy==2.2.6
+certifi==2025.7.14
+pytest==7.4.3
+pytest-xdist==3.8.0

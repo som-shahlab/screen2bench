@@ -1,0 +1,76 @@
+# bench-clone spec for the defect zoo ("Referral Desk", zoo/server.py) in its CLEAN configuration.
+# The project root is zoo/, so every relative path below resolves against zoo/.
+# `bc gate <G> --breach` serves the zoo with one defect on (must be RED) and with none on (must be GREEN).
+v: 1
+project: zoo
+mode: create
+stage: S5
+sources:
+  videos: [recording.webm]    # walkthrough of the clean app; may not exist (trace/zoo.jsonl was written by hand)
+  eventlogs: null
+  ax_dumps: null
+  docs: null
+  phi_terms: none
+target:
+  repo: null
+  app_dir: app
+  stack: static
+  base_url: http://127.0.0.1:8765
+  serve_cmd: "python3 server.py --port {port} --defects ''"
+  build_cmd: null
+  test_cmds: []
+  state_adapter: http
+  localstorage_key: null
+  harness: builtin
+  viewport: [1280, 720]
+  zoom: 1
+  min_target_px: 16
+  agent_mode: screenshot_coord
+  history: false
+  routes: ["/", "/referral/R2", "/settings"]
+  route_screens: {"/": worklist, "/referral/{id}": referral_detail, "/settings": settings}
+  fidelity_refs:
+    "/": clone/reference/worklist.png
+    "/referral/R2": clone/reference/referral_detail.png
+    "/settings": clone/reference/settings.png
+  debug_params: ["prefill=1", "debug=1"]
+  source_globs: ["app/*.js", "app/*.css", "app/*.html"]
+tasks:
+  source: null
+  rewrite: {}
+  dir: clone/tasks
+  golden_dir: clone/golden
+  target_count: 3
+  tiers: [easy, medium]
+  step_caps: per_tier
+  caps: {easy: 20, medium: 40}
+policy:
+  above_baseline: report
+  fidelity_floor_ssim: 0.9
+  hint_max_ratio: 1.2
+models:
+  iterate: null
+  campaign: null
+  judge: null
+  judge_provider: null
+  api_base: http://127.0.0.1:9/unused
+  budget_usd: 0
+limits:
+  mem_metric: activity_used
+  mem_launch_gb: 100
+  mem_kill_gb: 108
+  cpu_pct: 80
+  max_live_episodes: 1
+  max_agents: 1
+  max_episodes_per_launch: 3
+git:
+  branch: null
+  base: main
+  commits: "3-5"
+  attribution: none
+  attribution_deny: ["Co-Authored-By: Claude", "Generated with [Claude Code]", "Claude-Session"]
+  push: never
+  force: never
+baseline: null
+reviewers: 0
+notes: "Defect zoo. Every gate must be GREEN against the clean zoo and RED against each of its BREACH_DEFECTS (see ../DEFECTS.md)."

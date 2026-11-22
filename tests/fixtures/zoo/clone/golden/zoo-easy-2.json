@@ -1,0 +1,4 @@
+{"task": "zoo-easy-2", "start": "/", "seed": 7, "steps": [
+  {"click": "Settings", "role": "link"},
+  {"click": "Compact", "role": "radio"}
+]}

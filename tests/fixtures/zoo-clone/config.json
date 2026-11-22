@@ -1,0 +1,22 @@
+{
+  "base_url": "http://127.0.0.1:3099",
+  "viewport": [
+    1280,
+    720
+  ],
+  "zoom": 1,
+  "min_target_px": 16,
+  "clock": "2026-01-15T09:00:00Z",
+  "routes": [
+    "/",
+    "/referral/R2",
+    "/settings"
+  ],
+  "source_globs": [],
+  "personal_data_file": "none",
+  "debug_params": [
+    "debug=1",
+    "prefill=1",
+    "capture=1"
+  ]
+}

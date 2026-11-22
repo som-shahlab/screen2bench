@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "zoo-easy-1",
+  "origin": "create",
+  "goal": "Send referral R2 by fax to the fax number on file for that referral.",
+  "hint": "Open the referral from the worklist and use Send fax.",
+  "start": "/",
+  "seed": 7,
+  "tier": "easy",
+  "max_steps": 20,
+  "evals": [
+    {"id": "r2-sent", "type": "state_jmespath", "expr": "referrals[?id=='R2'] | [0].status", "expect": "sent", "op": "eq"},
+    {"id": "r2-sent-to-file-fax", "type": "state_jmespath", "expr": "referrals[?id=='R2'] | [0].sent_to", "expect": "555-0168", "op": "eq"}
+  ],
+  "golden_path": "clone/golden/zoo-easy-1.json",
+  "source_eval_sha256": null,
+  "provenance": {"trace": "clone/trace/zoo.jsonl", "author": "bench-clone zoo"}
+}

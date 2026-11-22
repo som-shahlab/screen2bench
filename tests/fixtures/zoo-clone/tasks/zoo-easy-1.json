@@ -1,0 +1,48 @@
+{
+ "id": "zoo-easy-1",
+ "goal": "Send referral R2 by fax to the fax number on file for that referral.",
+ "start": "/",
+ "seed": 7,
+ "tier": "easy",
+ "max_steps": 20,
+ "origin": "create",
+ "evals": [
+  {
+   "type": "jmespath",
+   "query": "referrals[?id=='R2'] | [0].status",
+   "expected_value": "sent",
+   "description": "r2-sent"
+  },
+  {
+   "type": "jmespath",
+   "query": "referrals[?id=='R2'] | [0].sent_to",
+   "expected_value": "555-0168",
+   "description": "r2-sent-to-file-fax"
+  }
+ ],
+ "golden": [
+  {
+   "click": "Open R2"
+  },
+  {
+   "click": "Send fax"
+  },
+  {
+   "click": "Fax number"
+  },
+  {
+   "fill": "Fax number",
+   "text": "555-0168"
+  },
+  {
+   "click": "Send"
+  }
+ ],
+ "step_by_step": [
+  "Click Open R2",
+  "Click Send fax",
+  "Click Fax number",
+  "Type 555-0168 in Fax number",
+  "Click Send"
+ ]
+}

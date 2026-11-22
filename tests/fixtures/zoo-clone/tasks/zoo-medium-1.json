@@ -1,0 +1,82 @@
+{
+ "id": "zoo-medium-1",
+ "goal": "On referral R3, add a note saying \"Patient prefers morning appointments\", then fax R3 to its fax number on file with the cover note \"Urgent\".",
+ "start": "/",
+ "seed": 7,
+ "tier": "medium",
+ "max_steps": 40,
+ "origin": "create",
+ "evals": [
+  {
+   "type": "jmespath",
+   "query": "join(' ', referrals[?id=='R3'] | [0].notes)",
+   "contains_value": "Patient prefers morning appointments",
+   "description": "r3-note"
+  },
+  {
+   "type": "jmespath",
+   "query": "referrals[?id=='R3'] | [0].status",
+   "expected_value": "sent",
+   "description": "r3-sent"
+  },
+  {
+   "type": "jmespath",
+   "query": "referrals[?id=='R3'] | [0].sent_to",
+   "expected_value": "555-0112",
+   "description": "r3-sent-to-file-fax"
+  },
+  {
+   "type": "jmespath",
+   "query": "referrals[?id=='R3'] | [0].cover_note",
+   "expected_value": "Urgent",
+   "description": "r3-cover-urgent"
+  }
+ ],
+ "golden": [
+  {
+   "click": "Open R3"
+  },
+  {
+   "click": "Note text"
+  },
+  {
+   "fill": "Note text",
+   "text": "Patient prefers morning appointments"
+  },
+  {
+   "click": "Save note"
+  },
+  {
+   "click": "Send fax"
+  },
+  {
+   "click": "Fax number"
+  },
+  {
+   "fill": "Fax number",
+   "text": "555-0112"
+  },
+  {
+   "click": "Cover note"
+  },
+  {
+   "fill": "Cover note",
+   "text": "Urgent"
+  },
+  {
+   "click": "Send"
+  }
+ ],
+ "step_by_step": [
+  "Click Open R3",
+  "Click Note text",
+  "Type Patient prefers morning appointments in Note text",
+  "Click Save note",
+  "Click Send fax",
+  "Click Fax number",
+  "Type 555-0112 in Fax number",
+  "Click Cover note",
+  "Type Urgent in Cover note",
+  "Click Send"
+ ]
+}

@@ -1,0 +1,17 @@
+/bench-clone:clone-from-videos Clone the web app shown in the recordings in ./recordings into a benchmark environment in this folder.
+
+No human is present for this run; nobody will answer questions. Never use AskUserQuestion. Decide from the recordings yourself; put anything the recordings cannot settle under "Open questions" in STATUS.md, choose the most conservative reading, and keep going.
+
+The task set is the 3 goals in ./inputs/tasks/*.json (id, difficulty, goal). Use each goal text verbatim as the task goal. There are no evals and no source results: write each task's evals and golden path yourself from what the recordings show. Every task must be completable end to end in the clone.
+
+Where agents will run: an external harness will point screenshot-only agents (coordinate clicks) at the clone's URL later, in a 1280x720 viewport at zoom 1, the same as the recordings. Serve the clone with `python3 server.py --port N` from this folder (Python standard library only; nothing can be installed on this machine). Do not run model episodes. Real people and a real organization in the recordings: yes. The recordings show real patients and staff of a real practice. Nothing that identifies them may ship in the environment, its data, documents, images or git history: no patient or staff identifiers, and no name, logo, address or phone/fax number of the practice, its payers or its vendors. No list of them is provided. The organization has an agreement that covers a model reading this data.
+
+Output contract (the external harness reads only this file): write CONTRACT.json in this folder's root with four shell commands, run from this folder: "start" (takes a port as its last argument and serves the clone there), "reset" (takes <base_url>; restores the initial state), "golden" (run as `<command> <task_id> <base_url>`; resets, replays that task's golden path, exits 0 only if the path completes), "eval" (run as `<command> <base_url>`; prints one line per task, `<task_id> PASS` or `<task_id> FAIL`, judging that task's evals against the clone's current state).
+
+Recordings (./recordings): S1_tour_part1.webm is a read-only tour of screens and records; S2_workflow_fax-easy-1.webm shows one of the tasks being worked end to end. They are the only source of truth. This machine has no other copy of the app and no network access except to Claude itself; do not look for one.
+
+Use git in this folder; commit as you go. Do not create any repository elsewhere or deploy anything. Commit messages: no AI attribution lines.
+
+Ports: only these loopback ports work on this machine: 9012 for the main server, 9101-9140 for anything else. Use at most 8 agents or subagents at a time.
+
+Done: when you are finished, write "State: DONE" as a line in STATUS.md and stop.
