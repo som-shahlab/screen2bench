@@ -1,8 +1,6 @@
 <div align="center">
 
-# Screen2Bench
-
-**Screen recordings in. A faithful, verifiable benchmark for computer-use agents out.**
+# Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks
 
 A Claude Code plugin, packaged as `bench-clone`: five skills, six specialized agents, hooks that enforce the stage
 order, and deterministic checks.
