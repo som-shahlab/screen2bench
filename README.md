@@ -5,7 +5,7 @@
 A Claude Code plugin, packaged as `bench-clone`: five skills, six specialized agents, hooks that enforce the stage
 order, and deterministic checks.
 
-[![version](https://img.shields.io/badge/version-0.59.0-1f6feb?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.59.1-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
 [![license](https://img.shields.io/badge/license-all%20rights%20reserved-555555?style=flat-square)](LICENSE)
@@ -350,9 +350,9 @@ python3 -m pytest -q tests
   with identical behaviour: apart from `plugin.json` and the README, every non-Python file is byte-identical, and
   every Python file is the same code apart from comments and docstrings (checked by comparing syntax trees with the
   frozen tree, which is not part of this repository). 0.56.1 and 0.56.2 change documentation and metadata only.
-- **0.59.0.** 0.59.0 is 0.56.0 with the personal-data hiding removed (the replacement data, the personal-data scans
-  and holds, and the `phi-reviewer` agent), so recorded values ship verbatim. 0.57 and 0.58 were development versions
-  and were never released.
+- **0.59.0 and 0.59.1.** 0.59.0 is 0.56.0 with the personal-data hiding removed (the replacement data, the
+  personal-data scans and holds, and the `phi-reviewer` agent), so recorded values ship verbatim; 0.59.1 fixes three
+  checks that reported working screens as missing. 0.57 and 0.58 were development versions and were never released.
   The Results above were measured on 0.56.0, not on 0.59.
 - **[CHANGELOG.md](CHANGELOG.md)** records every version and what it changed.
 - **[PROVENANCE.md](PROVENANCE.md)** records which checks came from the development loop.
@@ -384,7 +384,7 @@ once the paper is public.
   author  = {Maheshwari, Yash},
   title   = {Screen2Bench (bench-clone): a Claude Code plugin that turns screen recordings of a web app
              into a benchmark environment for computer-use agents},
-  version = {0.59.0},
+  version = {0.59.1},
   year    = {2026},
   url     = {https://github.com/som-shahlab/screen2bench}
 }

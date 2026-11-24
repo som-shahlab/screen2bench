@@ -121,7 +121,9 @@ apps. The paper's results come from builds of the tree that 0.56.0 matches, so t
 too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
 these changes read.
 
-## 0.59.0
+## 0.59.0 and 0.59.1
 0.59.0 only removes code: the personal-data hiding (replacement data, the personal-data scans and holds, the
 `phi-reviewer` agent, including the privacy-reviewer items of the 0.51.3 rounds above). Nothing in it was chosen from
-scored results.
+scored results. 0.59.1's three fixes (reach's own server, the brief's label parsing, the state header in
+`compare_sheet.py`) were found by reading the check logs of two development builds on the prior authorization and DME
+apps, not from scores; each fix reads only the clone, its briefs and its seeded state.

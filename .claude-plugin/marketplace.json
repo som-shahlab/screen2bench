@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Marketplace for the bench-clone plugin (screen recordings to benchmark environments).",
-    "version": "0.59.0"
+    "version": "0.59.1"
   },
   "plugins": [
     {

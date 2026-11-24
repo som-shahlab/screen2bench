@@ -55,7 +55,7 @@ LOOP_FIRST = 3   # workflow screens whose loop items rank before secondary reach
 SEED_PATHS = ("app", "data", "actions", "src", "lib", "server.py", "server.js", "seed_data.py")   # the records a seed check reads
 STUCK = 3   # stops in a row naming one item with no gain before Next names the one after it
 WORN_WINDOW = 12  # the stops _worn looks back over
-REACH_LIMIT = re.compile(r"(?m)^(?:WARN )?(page|time) limit:")   # reach.py's walk-log lines for a cut walk
+REACH_LIMIT = re.compile(r"(?m)^(?:WARN )?(page|time|server)(?: limit| lost):")   # reach.py's walk-log lines for a cut walk
 
 
 # ---------------------------------------------------------------- reading

@@ -313,7 +313,8 @@ def param_urls(base: str, route: str, root: Path | None) -> tuple[list[str], lis
     path, _, rest = route.partition("?")
     segs = path.split("/")
     try:
-        state = json.loads(urllib.request.urlopen(base + "/__bench/state", timeout=10).read() or b"null")
+        req = urllib.request.Request(base + "/__bench/state", headers={"X-Bench": "1"})  # the contract's checks header
+        state = json.loads(urllib.request.urlopen(req, timeout=10).read() or b"null")
         why = ""
     except Exception as e:  # noqa: BLE001 - no state route: only the reach walk's URLs are tried
         state, why = None, f"/__bench/state did not answer ({type(e).__name__})"

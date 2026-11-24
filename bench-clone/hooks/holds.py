@@ -638,13 +638,23 @@ def type_status(root: Path, types) -> dict[str, str]:
 _QUOTED = re.compile(r"'([^'\n]{4,60})'")
 
 
+# brief.py's measured labels: `'<label>' #rrggbb on #rrggbb Npx`, joined by "; ". Read whole, so a label over 60
+# characters or one holding an apostrophe never pairs the quote that closes it with the next label's opening quote
+# (c22 PA T18: every "string" was the colour text between two long recorded letter lines, which no app holds).
+_LABEL = re.compile(r"(?:(?<=: )|(?<=; ))'((?:(?!' #)[^\n])+?)' #[0-9a-fA-F]{6} on #[0-9a-fA-F]{6} [\d.]+px")
+
+
 def type_strings(root: Path, t: str) -> list[str]:
-    """The type's recorded interface strings (quoted in clone/private/brief/<t>.md), lower-cased; [] without the file."""
+    """The type's recorded interface strings (quoted in clone/private/brief/<t>.md), lower-cased; [] without the file.
+    A measured label counts at 4-60 characters, as any quoted string does; a longer one is a body line the seed holds."""
     f = root / "clone" / "private" / "brief" / f"{t}.md"
     try:
-        return sorted({m.lower() for m in _QUOTED.findall(f.read_text(errors="replace")) if "<" not in m})
+        text = f.read_text(errors="replace")
     except OSError:
         return []
+    labels = [m for m in _LABEL.findall(text) if 4 <= len(m) <= 60]
+    rest = _QUOTED.findall(_LABEL.sub("", text))
+    return sorted({m.lower() for m in labels + rest if "<" not in m})
 
 
 def app_text(root: Path) -> str:
