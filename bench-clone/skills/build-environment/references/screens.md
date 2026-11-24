@@ -5,7 +5,7 @@ Input: the screen id, its frames, its trace lines, the controls it must contain.
 ## Match, in this order
 
 1. **Layout and reading order:** the regions an agent scans, in the same places.
-2. **Text:** labels, headers and value formats (dates, phones, IDs) as recorded, with aliases for people. The values themselves are surrogates: names, ids, organisations, places and phones from the surrogate generator (`surrogates.py draw`), never a recorded or real-looking value.
+2. **Text:** labels, headers, value formats (dates, phones, IDs) and the values themselves as recorded: copy every recorded name, id, date, organisation, place and phone exactly as the frame shows it; invent only rows that no recording shows.
 3. **Control types:** a dropdown stays a dropdown, a tab stays a tab. Build dropdowns as in-page listboxes (`role="listbox"`), because a native `<select>`'s open list never appears in a screenshot. Keep a native `<select>` only where the original uses one; the sweep reports it as WARN. The same goes for `title` tooltips: a headless screenshot never shows them, so draw any tooltip the recording shows in the page.
 4. **Visual style** last. After three rounds that each gain under 0.005 SSIM (structural similarity to the recorded frame, 0–1), change method, never stop: apply each frame_spec and style_diff number literally, rebuild the screen in a new file from its frames and keep the closer one, check the pairing (wrong state or record), or go on to the next screen and come back.
 
@@ -38,7 +38,6 @@ Chrome that the recorded frames show on every screen (a global header or bar, a 
 - Put answers in the page: hidden fields, data attributes, debug panels, prefill parameters.
 - Read the wall clock or `Math.random()`.
 - Give two elements on one page the same `data-testid` / `data-bench-id`.
-- Write a real person's name or ID anywhere, including comments.
 
 ## Done
 

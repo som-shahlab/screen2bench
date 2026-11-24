@@ -30,8 +30,7 @@ State: ACTIVE
 
 def status_block(f: dict, spent: str | None, eta: str | None) -> list:
     line = (f"Step {f['step']} · HEAD {f['head'] or 'none'} · units {f['units_done']}/{f['units_total']} done"
-            f" · check {(f['check'] or 'none').replace('RESULT: ', '')[:60]}"
-            f" · privacy {(f['privacy'] or 'not run').replace('RESULT: ', '')[:40]}")
+            f" · check {(f['check'] or 'none').replace('RESULT: ', '')[:60]}")
     if eta:
         line += f" · ETA {eta}"
     if spent:

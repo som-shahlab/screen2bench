@@ -265,26 +265,3 @@ def test_a_section_empty_on_every_record_is_open_when_the_brief_names_it(brief, 
     warn = sc.check({"cases": recs}, [f"/case/c{100 + i}" for i in range(6)], opened, brief)[1]
     assert [o for o in opened if o["field"] == "communications"] == want
     assert any("0/6" in w and ("brief names" in w) is bool(want) for w in warn), warn
-
-
-def test_dates_of_records_a_task_opens_stay_out_of_the_filler_pool(tmp_path):
-    """A build seeds a record for an inventory option no recorded row leads to; that record is a task record, so its
-    invented birth date (and its linked patient's) is not a filler date the pool limit counts."""
-    pts = [{"id": f"pt-{k}", "dob": d} for k, d in enumerate(["1950-01-01", "1950-01-01", "1961-02-02", "1972-03-03",
-                                                              "1983-04-04"])]
-    claims = [{"id": "cl-alpha", "patient": "pt-2"}, {"id": "cl-beta", "patient": "pt-3"}]
-    state = {"patients": pts, "claims": claims}
-    assert sc.date_pool(state)[1]                                             # 4 distinct invented dates: WARN
-    (tmp_path / "clone" / "tasks").mkdir(parents=True)
-    for i, c in enumerate(("cl-alpha", "cl-beta", "pt-4")):
-        (tmp_path / "clone" / "tasks" / f"t{i}.json").write_text(json.dumps({"golden": [{"click": f"Open {c}"}]}))
-    keep = sc.task_days(state, tmp_path)
-    assert keep == {"1961-02-02", "1972-03-03", "1983-04-04"}, keep
-    assert sc.date_pool(state, keep) == ([], [])
-    assert sc.task_days(state, None) == set() and sc.task_days(state, tmp_path / "none") == set()
-    # a collection key is a word, not a record id: a typed note naming it exempts no row
-    keyed = {"patients": {f"pat-{k}": {"dob": p["dob"]} for k, p in enumerate(pts)}}
-    (tmp_path / "clone" / "tasks" / "t9.json").write_text(json.dumps({"golden": [{"fill": "Note", "text": "patients"}]}))
-    assert sc.task_days(keyed, tmp_path) == set()
-    (tmp_path / "clone" / "tasks" / "t9.json").write_text(json.dumps({"golden": [{"click": "Open pat-3"}]}))
-    assert sc.task_days(keyed, tmp_path) == {"1972-03-03"}

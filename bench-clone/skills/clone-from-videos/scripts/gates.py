@@ -4,11 +4,11 @@ quick_check).
 
   server        the app starts (CONTRACT.json `start`) and answers /__bench/state;
   check_env     it resets and is deterministic (verify-benchmark check_env.py);
-  privacy_gate  no recorded personal data ships (privacy_gate.sh on the committed tree; a dirty tree is RED: commit);
-                BENCH_RENDER_REQUIRED=1, so its rendered_text step (own server) is RED when it cannot scan.
+  ship          the committed tree is fit to ship (ship_check.sh: no never-ship path tracked, no pasted recording
+                frame, no API key or secret in the tree or its history; a dirty tree is RED: commit).
 The request's own task check is a to-do, not a gate; its result is clone/evidence/validate.txt (stage.VALIDATE_CMD).
 Writes clone/evidence/gates-<HEAD>.txt and .json (the same schema as quick_check's, steps server/check_env/
-privacy_gate), which stage.gates_cover reads. Run it in the foreground (Bash timeout 600000); a few minutes. Exit 0 only on GREEN.
+ship), which stage.gates_cover reads. Run it in the foreground (Bash timeout 600000); a few minutes. Exit 0 only on GREEN.
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from quick_check import RES, V, check, free_port, git, wait_up  # noqa: E402
+from stage import SHIP_STEP  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -37,11 +38,10 @@ def main(argv=None) -> int:
     dirty = [ln for ln in st.splitlines() if ln.strip() and not ln.endswith(".pyc")]
     head = git(root, "rev-parse", "--short=7", "HEAD")
     contract = json.loads((root / str(cfg.get("contract_file") or "CONTRACT.json")).read_text())
-    port = a.port or free_port(cfg, root)  # leased under root: privacy's own server leases there too
+    port = a.port or free_port(cfg, root)  # leased under root
     base = f"http://127.0.0.1:{port}"
-    priv = None if dirty else subprocess.Popen(["bash", str(V / "privacy_gate.sh"), str(root)], cwd=root,
-                                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                               env={**os.environ, "BENCH_RENDER_REQUIRED": "1"})
+    priv = None if dirty else subprocess.Popen(["bash", str(V / "ship_check.sh"), str(root)], cwd=root,
+                                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     srv = subprocess.Popen(f"{contract['start']} {port}", shell=True, cwd=root, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, start_new_session=True)
     results: dict[str, tuple[str, list[str]]] = {}
@@ -60,16 +60,16 @@ def main(argv=None) -> int:
         out, _ = priv.communicate(timeout=1800)
         m = RES.findall(out)
         pv = "GREEN" if priv.returncode == 0 and m and m[-1] == "GREEN" else "RED"
-        results["privacy_gate"] = (pv, [f"privacy_gate: {ln[:240]}" for ln in out.splitlines()
+        results[SHIP_STEP] = (pv, [f"{SHIP_STEP}: {ln[:240]}" for ln in out.splitlines()
                                         if pv == "RED" and (ln.lstrip().startswith(("RED", "fix:"))
                                                             or ln.startswith("RESULT"))])
     else:
-        results["privacy_gate"] = ("RED", ["privacy_gate: RED not run on uncommitted files: commit (commit_units), "
-                                           "then run gates.py again"])
+        results[SHIP_STEP] = ("RED", [f"{SHIP_STEP}: RED not run on uncommitted files: commit (commit_units), "
+                                      "then run gates.py again"])
     verdict = "RED" if any(v == "RED" for v, _ in results.values()) else "GREEN"
     tag = head + ("-dirty" if dirty else "")
     lines = [f"{k}: {v}" for k, (v, _) in results.items()] + [ln for _, ls in results.values() for ln in ls]
-    lines.append(f"RESULT: {verdict} head {tag} (gates: server, check_env, privacy_gate)")
+    lines.append(f"RESULT: {verdict} head {tag} (gates: server, check_env, {SHIP_STEP})")
     ev = root / "clone" / "evidence"
     ev.mkdir(parents=True, exist_ok=True)
     (ev / f"gates-{tag}.txt").write_text("\n".join(lines) + "\n")

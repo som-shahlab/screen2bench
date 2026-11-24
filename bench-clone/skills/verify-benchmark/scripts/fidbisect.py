@@ -6,8 +6,7 @@ Usage (from the clone project's git repo, or pass --project):
   python3 fidbisect.py --file STEPS.json --probe SHA [--port 4955]     (build one tree, replay once, print the result)
 
 --step: "bad" = that step logs an ERR.  --shot: "bad" = that shot differs from the --good commit's shot (> 8/channel).
-Each probe is a `git archive | tar` tree of the candidate commit (plus the gitignored personal_data_file, if the
-project has one) and one fidpack replay on a single worker, so a 40-commit range costs about 6 probes.
+Each probe is a `git archive | tar` tree of the candidate commit and one fidpack replay on a single worker, so a 40-commit range costs about 6 probes.
 Trees and replays go to --work (default <project>/clone/evidence/bisect/); trees move to <work>/.trash afterwards.
 Prints one FIDBISECT line naming the first bad commit (or why there is nothing to bisect).
 """
@@ -15,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
 import time
@@ -42,10 +40,6 @@ class Repo:
             arc.stdout.close()
             if arc.wait():
                 raise SystemExit(f"git archive {sha} failed")
-            pd = fidpack.config(self.root).get("personal_data_file")  # gitignored: never in the archive
-            if pd and pd != "none" and (self.root / pd).is_file() and not (tree / pd).exists():
-                (tree / pd).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(self.root / pd, tree / pd)
         return tree
 
     def probe(self, sha: str, f: Path, port: int) -> Path:

@@ -24,7 +24,7 @@ boxes (clone/frames/<video>/ocr_words.json), run on each screens.md route after 
 
 Prints `RED tab|window <screen> <state> ...` per finding (the label, what the clone does, the fix) and
 `RESULT: RED|GREEN`. Without prep packets (a build that did not run prep) it prints `not applicable` and is GREEN.
-Labels come from OCR of interface text (personal-data terms and id-shaped strings dropped); a label the clone does
+Labels come from OCR of interface text (record values and id-shaped strings dropped); a label the clone does
 not render at all is left to text coverage.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from text_coverage import found, holds_private, norm, private_terms, worded  # noqa: E402
+from text_coverage import found, holds_record, norm, record_terms, worded  # noqa: E402
 
 ID_SHAPED = re.compile(r"\d{4}-\d\d-\d\d|\d{1,2}/\d{1,2}/\d{2,4}|\d{5,}|[A-Z]{2,5}-?\d{4,}")
 TAB_GAP = 50      # px between neighbouring tab labels (measured tabs 18-33; a toolbar beside its tabs 58, buttons 76)
@@ -48,7 +48,7 @@ SELECTED = re.compile(r"(?:^|[\s_-])(?:on|active|selected|current|sel|is-active|
 
 
 # ---------------------------------------------------------------- the recording side (offline)
-def words(root: Path, key_frame: str, private: list[str]) -> list[tuple[str, list[int]]]:
+def words(root: Path, key_frame: str, terms: list[str]) -> list[tuple[str, list[int]]]:
     """A key frame's OCR phrases with boxes, interface text only: (raw text, [x0, y0, x1, y1])."""
     fr = Path(key_frame)
     try:
@@ -58,7 +58,7 @@ def words(root: Path, key_frame: str, private: list[str]) -> list[tuple[str, lis
     out = []
     for w in (data.get("frames") or {}).get(fr.stem) or []:
         t = str(w[0]).strip()
-        if len(w) >= 5 and worded(t) and "<PD>" not in t and not ID_SHAPED.search(t) and not holds_private(t, private):
+        if len(w) >= 5 and worded(t) and not ID_SHAPED.search(t) and not holds_record(t, terms):
             out.append((t, [int(v) for v in w[1:5]]))
     return out
 
@@ -116,13 +116,13 @@ def _selected(im, run: list, vertical: bool = False) -> str | None:
     return run[order[0]][0] if score[order[0]] >= TAB_MARGIN + 2 * score[order[1]] else None
 
 
-def strips(root: Path, key_frame: str, private: list[str]) -> list[tuple[list[str], str]]:
+def strips(root: Path, key_frame: str, terms: list[str]) -> list[tuple[list[str], str]]:
     """Tab strips in a key frame: [(labels in order, the selected one)]: a row of 2+ short labels (a gap under
     TAB_GAP between neighbours, one height) or a left-aligned column of 3+ at one pitch (a side list of sections or
     folders), kept only where one label is drawn unlike the rest (a lighter or darker fill, coloured ink, an
     underline)."""
     from PIL import Image  # noqa: PLC0415
-    ws = [(t, b) for t, b in words(root, key_frame, private) if len(t.split()) <= 3 and len(t) <= 24]
+    ws = [(t, b) for t, b in words(root, key_frame, terms) if len(t.split()) <= 3 and len(t) <= 24]
     try:
         im = Image.open(root / key_frame).convert("RGB")
     except OSError:
@@ -213,12 +213,12 @@ def recorded(root: Path) -> list[dict]:
 
 def plan(root: Path) -> list[dict]:
     """What to test on each route, from the recording alone: tabs to open on, tabs to click, dialogs to cross."""
-    private = private_terms(root)
+    terms = record_terms(root)
     todo = []
     for scr in recorded(root):
         by = {s["id"]: s for s in scr["states"]}
         main = by[scr["main"]]
-        tabs = {s["id"]: strips(root, s["key_frame"], private) for s in scr["states"]}
+        tabs = {s["id"]: strips(root, s["key_frame"], terms) for s in scr["states"]}
         opens = {sel: labels for labels, sel in tabs[main["id"]]}
         clicks: dict[str, tuple[str, list[str]]] = {}
         moved: set[str] = set()  # states whose difference from the main state a tab switch explains
@@ -228,10 +228,10 @@ def plan(root: Path) -> list[dict]:
                     moved.add(st["id"])
                     if sel not in opens and sel not in clicks:
                         clicks[sel] = (st["id"], labels)
-        a = words(root, main["key_frame"], private)
+        a = words(root, main["key_frame"], terms)
         windows = []
         for st in scr["states"]:
-            if st is not main and st["id"] not in moved and (ov := overlay(a, words(root, st["key_frame"], private))):
+            if st is not main and st["id"] not in moved and (ov := overlay(a, words(root, st["key_frame"], terms))):
                 windows.append({"state": st["id"], "dialog": ov[0], "kept": [t for t, _ in ov[1]],
                                 "route_own": [t for t, _ in ov[2]], "other_own": [t for t, _ in ov[3]]})
         holders = {sel: [s["id"] for s in scr["states"] if any(x == sel for _, x in tabs[s["id"]])] for sel in opens}

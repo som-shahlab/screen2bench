@@ -33,13 +33,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 # the hard gates before DONE, the one finish definition (stop_nudge and holds import it): the server starts and
-# resets (server, check_env), the request's task checker passed (clone/evidence/validate.txt ends `EXIT 0`), and no
-# recorded personal data ships (privacy_gate).
+# resets (server, check_env), the request's task checker passed (clone/evidence/validate.txt ends `EXIT 0`), and the
+# committed tree is fit to ship (ship: no never-ship path tracked, no pasted recording frame, no API key or secret).
 # Every other step (walk_golden, contract, check_tasks, reach, recorded_screens, look, review, layout) is a to-do line.
-FINISH_STEPS = ("server", "check_env", "privacy_gate", "request_check")
+# SHIP_STEP is the one name of that step: quick_check, gates.py, worklist, next, build.js and check.js all use it.
+SHIP_STEP = "ship"
+FINISH_STEPS = ("server", "check_env", SHIP_STEP, "request_check")
 # a full check with its server up always reports these (server appears only when RED): one missing means a check from
 # another version, a renamed step or a cut-short run, never a pass
-ALWAYS = ("check_env", "privacy_gate")
+ALWAYS = ("check_env", SHIP_STEP)
 VALIDATE = Path("clone") / "evidence" / "validate.txt"
 # the EXIT line also records the commit and whether the task files were committed, so the work list knows
 # which tasks it judged (a run on other tasks is no pass for these)
@@ -64,8 +66,8 @@ STEP_STAGE = {"reach": 1, "look": 4, "review": 4, "style": 4, "states": 2, "seed
 # reported (the stage header, scoreboard.py) and never ends or shortens a stage.
 # files a check does not read (STATUS.md stays a note; screens.md does not: reach and coverage read it)
 NOTES = re.compile(r"(^(?!clone/trace/screens\.md$).*\.md$|^clone/evidence/|^clone/private/|^clone/NOW|^README)")
-# the hard gates (server + reset, privacy) read no screen ledger: screens.md bookkeeping keeps them
-# current (each commit is still scrubbed)
+# the hard gates (server + reset, ship) read no screen ledger: screens.md bookkeeping keeps them
+# current
 GATE_NOTES = re.compile(r"(\.md$|^clone/evidence/|^clone/private/|^clone/NOW|^README)")
 
 

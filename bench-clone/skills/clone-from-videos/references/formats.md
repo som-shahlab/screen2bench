@@ -31,17 +31,10 @@ record in that state, not a new line.
 ## data/seed.json
 The seed lives in data/: its records in data/seed.json, which seeded_state() in server.py reads (a generator, if any, is data/make_seed.py); never a seed module outside data/. It holds one JSON object; its top-level keys become the state, except `app`, `seed` and `today`, which the server sets itself: a scalar there is replaced by the server's value, and a record set (a list or object) under one of those names is refused.
 Every record the screens show. People: the brief's list (recorded people in order, then extra rows), copied exactly.
-First screen rows: the rows the first screen lists match its recorded screen in every non-identifying column (the
-column set and order, each column's format, the rows per page, the status and type values), while every
-identifying value (names, numbers, every date tied to a person) is invented. Why: the first screen is the one an agent
-sees first, so rows of another shape make it read as a different screen from the recorded one.
-Recorded records keep their surrogates. Filler rows (records no recording shows) reuse a small pool of synthetic values
-per identifier field rather than drawing a fresh one per row: at most 2 invented dates per birth-date field (and per
-death-date field), shared across the filler rows. Why: each fresh invented date is one more chance to equal a real
-person's date of birth, and no scan can see that, since the real one was never recorded; above 3 distinct invented
-dates in one such field quick_check's `seed` step warns, and the shell unit's stop and any later unit commit that
-changes the seed are held on it once (then it is a WARN in STATUS.md). Each pooled date differs from every date a task record
-carries, so a task that finds a person by date of birth still matches one record, never a filler row. Organisations: neutral names you invent. Long tables: a short `data/make_seed.py` run once. Every record carries the
+First screen rows: the first rows the first screen lists copy its recorded rows exactly (every value, the column set
+and order, each column's format, the rows per page, the status and type values); extra rows go after the recorded rows.
+Why: the first screen is the one an agent sees first, so rows of another shape make it read as a different screen from
+the recorded one. Recorded records keep their recorded values, organisations included. Long tables: a short `data/make_seed.py` run once. Every record carries the
 sub-records its screens show (flags, codes, attachments, notes, history); quick_check's `seed` step reds a sub-list
 empty on one of the first 3 records while another record fills it, and a row whose sections are all
 empty (a stub record) on any row; every row's record is filled from the recorded ones by one function. A record a

@@ -12,10 +12,10 @@ reminder, by PreCompact and by `stage.py`. It drives the guides (guides.py) and 
   2b  the other types built, or named in STATUS.md on a line with "Not built" and the reason (only a type whose frame
       is in the look log: a type never looked at cannot be named away); a reason seeding fixes (a second record
       on a built template, SEED_REASON) does not close it, and such a workflow type is listed here, not under 2a;
-  4   the hard gates: the server starts and resets, no recorded personal data ships;
+  4   the hard gates: the server starts and resets, no local-only file, pasted frame or secret ships (ship);
   5   the fresh-context reviews, each by its own agent: critics compare every screen group with its recording (the
       fidelity review, due once every type has code), the verifier walks the golden paths and attacks the evals (once
-      tasks exist), the privacy reviewer reads the shipped tree (once the fidelity review closes). A long build's lead loses frames and
+      tasks exist), the task critic reads every task. A long build's lead loses frames and
       rules to compaction; agents with fresh context find what it no longer sees.
 Advisory line (never an item): the latest check_ui_text count of on-screen text no recording frame shows. Why the order: tasks need only the workflow path, so they come right after it and the request's task checker runs
 in the background while the other types are built; the finish guide's first step is those open types ("Stop adding screens"
@@ -386,18 +386,18 @@ def task_check_info(root: Path) -> str:
 
 
 def gates(root: Path) -> list[str]:
-    """The open hard gates: server and reset, privacy (gates.py or a full quick_check on HEAD), the request's task checker."""
+    """The open hard gates: server and reset, ship (gates.py or a full quick_check on HEAD), the request's task checker."""
     out = []
     cover = stage.gates_cover(root)
     if cover is None:
-        out.append(f"server + reset and privacy: not checked on HEAD: `python3 {SCRIPTS / 'gates.py'} {root}` " 
+        out.append(f"server + reset and ship: not checked on HEAD: `python3 {SCRIPTS / 'gates.py'} {root}` " 
                    "in the background (Bash run_in_background) while you keep building, and act on its result when it reports (a few minutes; it runs only these gates; a later commit that only "
                    "changes notes or screens.md keeps it current)")
     else:
         bad = stage.finish_bad(stage.verdicts(cover))
         if bad:
             out.append(f"{', '.join(sorted(bad))} RED in {cover.relative_to(root)}: the server must start and reset "
-                       "and no recorded personal data may ship")
+                       "and no local-only file, pasted frame or secret may ship")
     return out
 
 
@@ -533,7 +533,7 @@ def reviews(root: Path, has_tasks: bool) -> dict:
     ran = holds.agents_run(root)
     if not opening._solo(root):   # an interactive build: the user says which reviews to run
         return {"n": "5", "title": "fresh-context reviews (agents)", "done": True,
-                "detail": "interactive build: critics, verifier and privacy reviewer when the user asks"}
+                "detail": "interactive build: critics, verifier and task critic when the user asks"}
     cfv = HERE.parent / "skills" / "clone-from-videos"
     if opening.review_done(root) or opening._open(root, "review"):
         crit = f"critics (bench-clone:critic): {ran.get('critic', 0)} run, fidelity review closed"
@@ -550,15 +550,6 @@ def reviews(root: Path, has_tasks: bool) -> dict:
     ver_ok = v > 0 or tc > 0 or not has_tasks  # the task critic plus check_tasks cover the verifier's task walk
     ver = (f"verifier (bench-clone:verifier): {v} run" + ("" if v or not has_tasks else
            "; not needed once the task critic has run (it opens each task's record; check_tasks replays the goldens)"))
-    p = ran.get("phi-reviewer", 0)
-    # due once the fidelity review closes, not at DONE: the run's finish line lifts the DONE hold, and a review left
-    # for last is the one a run near its limit drops
-    phi = (f"privacy reviewer (bench-clone:phi-reviewer): {p} run" + ("" if p else
-           ("; DUE now (the fidelity review is closed): one on the shipped tree, run_in_background: true; "
-            f"`python3 {cfv}/scripts/fanout.py . --phi-review` writes its brief and spawn line; it never edits, you "
-            "apply its findings") if crit_ok else
-           "; one on the shipped tree once the fidelity review closes (`fanout.py . --phi-review` then prints its "
-           "brief and spawn line; it never edits, you apply its findings)"))
     built = tasks_built(root) if has_tasks else False
     unread = unreviewed_tasks(root) if tc and built else []
     tcrit = (f"task critic (bench-clone:task-critic): {tc} run" + ("" if tc or not has_tasks else
@@ -568,8 +559,8 @@ def reviews(root: Path, has_tasks: bool) -> dict:
              f"; DUE again: {len(unread)} task(s) written after its review ({', '.join(unread[:6])}), one Agent call "
              "over the set" if unread else ""))
     return {"n": "5", "title": "fresh-context reviews (agents)",
-            "done": crit_ok and ver_ok and p > 0 and ((tc > 0 and built and not unread) or not has_tasks),
-            "detail": "; ".join((crit, ver, phi, tcrit))}
+            "done": crit_ok and ver_ok and ((tc > 0 and built and not unread) or not has_tasks),
+            "detail": "; ".join((crit, ver, tcrit))}
 
 
 CRITIC_BRIEF_TTL = 1500   # s: a task critic launched this recently is still reviewing (maxTurns 60)
@@ -750,7 +741,7 @@ def _why(root: Path, ts: list[str], seeds: set[str] | None = None) -> str:
     def one(t: str) -> str:
         if t in seeds:
             return (f"{t} (named Not built for a reason seeding fixes: seed that record in the state its frames show, "
-                    f"status, documents, filled fields, with surrogate names; put `// {t}` where the template renders "
+                    f"status, documents, filled fields, with the recorded names; put `// {t}` where the template renders "
                     "it; the reach walk reaches it only once it is seeded)")
         if d is not None:
             v = d["types"].get(t)

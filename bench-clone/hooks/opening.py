@@ -373,7 +373,7 @@ def _shell_state(root: Path) -> str:
 def shell_refusal(root: Path, p: Path, bash: bool = False) -> str | None:
     """A main-thread write to an app file (anything the app serves or runs: server code, the seed, actions, static,
     screens; held_write's set less planning notes) before unit build-shell has committed. Why: a lead that writes
-    the shell or the seed itself fills its context before the fan-out, and the shell unit's privacy and seed checks
+    the shell or the seed itself fills its context before the fan-out, and the shell unit's seed checks
     never see the files it wrote. Open once fanout.shell_status reads done (the shell unit passed its stop checks, or
     screen units already committed) or lead (two shell units failed: fanout.py hands the shell to the lead). Solo
     builds only, never past the finish clock, open for good after ESCAPE refusals."""
@@ -394,12 +394,12 @@ def shell_refusal(root: Path, p: Path, bash: bool = False) -> str | None:
         return None
     if state == "running":
         return (f"writes {rel}, an app file, while unit {SHELL_UNIT} writes the shell and the seed: it builds them from "
-                "your stage-1 notes, and its stop runs the seed check and the privacy scans on its commit. Meanwhile "
+                "your stage-1 notes, and its stop runs the seed check on its commit. Meanwhile "
                 "plan the tasks (clone/private/task_plan.md, its work table first) and finish clone/ notes; when it reports, run fanout.py again and spawn the screen "
                 f"units it prints. The app files are yours once it has committed (refusal {n} of {ESCAPE}).")
     return (f"writes {rel}, an app file, before unit {SHELL_UNIT} has committed: that unit writes the shell (server, "
-            "page shell, nav and header) and the seed from your stage-1 notes, and its stop checks the seed and "
-            "privacy on its commit. Finish the stage-1 notes (clone/private/layout.md, clone/trace/screens.md), commit "
+            "page shell, nav and header) and the seed from your stage-1 notes, and its stop checks the seed "
+            "on its commit. Finish the stage-1 notes (clone/private/layout.md, clone/trace/screens.md), commit "
             f"them, then run `python3 {FANOUT_SCRIPT} <project>` and claim and spawn {SHELL_UNIT} as it prints. The "
             "app files are yours once it has committed; if it fails twice, fanout.py hands the shell and the seed to "
             f"you (refusal {n} of {ESCAPE}).")

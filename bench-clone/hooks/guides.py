@@ -10,7 +10,6 @@ stage.py's output and hook messages reached the model. And the plugin's own text
   fidelity  PostToolUse on the first Read of a type sheet (else of a clone/private/brief/T*.md file);
   timeline  PostToolUse on the first main-thread app write, only if a recording's timeline sheet is still unread
             (the timeline order is only in the brief's output);
-  privacy   PostToolUse on the first main-thread app write: invent the seed data, and the gate reads served pages;
   tasks     PostToolUse once work-list item 2a is done, or after the first write under tasks/ or clone/tasks/;
   finish    PostToolUse once work-list items 1-3 are done.
 Each guide reaches the main thread once per build: an O_CREAT|O_EXCL marker file clone/.hooks/guide-<name> (18 parallel
@@ -25,19 +24,17 @@ from pathlib import Path
 
 DONE = ("Done = every recorded screen type built from its frames and reachable by clicks from / (a reach run on the curre"
         "nt commit finds its recorded text), a task per recorded workflow and as many distinct tasks as the recordings support, the full task check with no task RED (each golden replays and each wrong run fails), the server resets, th"
-        "e two hard gates GREEN (the server starts and resets: server, check_env; no recorded personal data ships: "
-        "privacy_gate).")
+        "e two hard gates GREEN (the server starts and resets: server, check_env; no local-only file, pasted frame or "
+        "secret ships: ship).")
 # how a build writes DONE, word for word in SKILL.md and stage-5.md too; between the two, each place says in its
 # own words when to stop (the scoreboard shows no gap you can still close, or FINISH NOW)
 DONE_HOW = ("When Done holds, write State: DONE as a line of its own (nothing after DONE) and list what you did not "
             "verify under UNVERIFIED. At FINISH NOW write it after the close-out even if Done does not hold: there State: "
             "DONE records that the build is closed out (committed, the two hard gates GREEN), not that Done holds, so the "
-            "next line says Complete: no with the types still open (name the open privacy or brand item there), and the "
+            "next line says Complete: no with the types still open (name the open gates item there), and the "
             "rest goes under Open questions and "
             "UNVERIFIED. A second record the recordings show on a built template is seeded, never left "
-            "out. STATUS.md ships with the clone: name screens by their ids (T09, s013) and records by their surrogate ids "
-            "or roles, never by a person, product, vendor or organisation name or an identifier a recording shows (the "
-            "privacy gate reads STATUS.md like any shipped file).")
+            "out. STATUS.md ships with the clone: name screens by their ids (T09, s013).")
 STOPPING = ("At each stop the hook shows the scoreboard and the next gap; write DONE when it shows no gap you can still "
             "close, or at FINISH NOW after the close-out (then Complete: no with the types still open).")
 
@@ -54,7 +51,7 @@ FIDELITY = (
     "3. Build every recorded type, including the second application the recording switches to; a click from / must "
     "reach each one. A list shows the record the workflow opens within its first screen (keep the recorded order). "
     "Seed every record the recordings open, each in the state its frames show (status, document list, filled fields), "
-    "each reachable from its list; names and IDs from the surrogate map, any document body written new. The same "
+    "each reachable from its list; names, IDs and document bodies copied from the recorded ones. The same "
     "template for two records in two states is two seeded records (one route), and a clone with one record there "
     "cannot show one of those screens. "
     "4. A dialog opens over its page, never as its own route. "
@@ -169,35 +166,17 @@ TIMELINE = ("bench-clone look note (once, information only): {n} of {m} timeline
             "show each whole recording in order, which the type sheets do not; Read them in parallel Read calls before "
             "the next screen.")
 
-PRIVACY = (
-    "bench-clone privacy guide (once, at your first app write). The recordings show real people and organisations; "
-    "nothing that ships may: every tracked file, the git history, and every page the clone serves. From the first "
-    "seed record on, invent the data: names, birth dates, MRNs, member, claim and auth IDs, phones and addresses come "
-    "from `python3 {surrogates} map` (its map stays in clone/private/), and payer, plan, facility and vendor names are "
-    "invented too, even a one-word one, never a recorded one or a real company from memory. A screen that builds "
-    "an ID from parts (a prefix + a counter) needs invented parts. The hard gate is `bash {gate} .`: files, history, brand names and every served page "
-    "(the running clone's rendered text, links followed); a hit, or a page it could not read, is RED. Right after "
-    "the shell and seed commit run `bash {gate} . --fast` in the background (files and history only: no server, no "
-    "browser, a few minutes), so a hit shows while the build is young, and fix what it names; the served-page scan runs at "
-    "the gates (gates.py), not during the build. "
-    "A privacy RED is fixed in the data a task or screen shows, never by removing or moving a task out of "
-    "clone/tasks: the task keeps working on the corrected record. "
-    "build-environment's references/healthcare.md has the rest."
-)
-
 _SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "clone-from-videos" / "scripts"
 VALIDATE = f"python3 {_SCRIPTS / 'validate.py'} ."  # = stage.VALIDATE_CMD (tests pin the equality)
 TASKS = TASKS.replace("{plugin}", str(_SCRIPTS.parents[2])).replace("{check}", str(_SCRIPTS.parents[1] / "verify-benchmark" / "scripts" / "check_tasks.py")).replace(
     "{validate}", VALIDATE).replace("{fanout}", str(_SCRIPTS / "fanout.py")).replace("{lint}", str(_SCRIPTS.parents[1] / "verify-benchmark" / "scripts" / "task_lint.py"))
 FIDELITY = FIDELITY.replace("{compare}", str(_SCRIPTS / "compare_sheet.py"))
-PRIVACY = PRIVACY.replace("{surrogates}", str(_SCRIPTS.parents[1] / "build-environment" / "scripts" / "surrogates.py")
-                          ).replace("{gate}", str(_SCRIPTS.parents[1] / "verify-benchmark" / "scripts" / "privacy_gate.sh"))
 
 FINISH = (
     "bench-clone finish guide. From here: "
     "1. Before FINISH NOW: build the screen types still open (work list 2b), then fix what breaks a task. "
-    "2. Two hard gates: the server starts and resets, no recorded personal data "
-    "ships (privacy_gate, brand names included). Everything else a check reports is a to-do. "
+    "2. Two hard gates: the server starts and resets, and no local-only file, pasted frame or secret ships "
+    "(ship). Everything else a check reports is a to-do. "
     "3. Run the full `{quick}` once before you finish (golden replay, evals, wrong runs, on-screen text no frame "
     "shows) and, if the request ships its own task checker, `{validate}`, both in the background (Bash run_in_background) while you keep building, and act on its result when it reports (at FINISH NOW the close-out runs its gates in the foreground), and "
     "fix what they report. Re-run the full check only after a commit "
@@ -254,4 +233,4 @@ def timeline_note(root: Path) -> str:
 
 
 def text(name: str, root: Path) -> str:
-    return finish_text(root) if name == "finish" else {"fidelity": FIDELITY, "tasks": TASKS, "privacy": PRIVACY}[name]
+    return finish_text(root) if name == "finish" else {"fidelity": FIDELITY, "tasks": TASKS}[name]

@@ -703,8 +703,8 @@ def recorded_fold(root: Path | None, sid: str, label: str, preds: list[str] | No
     there is no label. The entry's screen is each screen the steps show just before `sid` opens
     (clone/private/steps/*.md); only when the steps give none, each listed screen of the page holding the clone's
     control (`preds`). A match: every word of the label occurs in one recorded ui item (kind "ui", never data) of at
-    most LOOSE_EXTRA words more, in any order (the privacy path rewords brand-bearing labels, so the exact phrase
-    misses); case and punctuation are dropped, digits only when the label has none ("Step 2" never matches
+    most LOOSE_EXTRA words more, in any order (a built label may word the recorded one a little differently, so the exact
+    phrase misses); case and punctuation are dropped, digits only when the label has none ("Step 2" never matches
     "Step 1"). A label of one word, or of COMMON_UI words only, matches only an item whose whole text is that label.
     A match on a scrolled frame never counts as above: the user scrolled to it."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))

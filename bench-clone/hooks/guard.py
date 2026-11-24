@@ -623,13 +623,13 @@ def wait_refusal(data: dict, waits: bool):
 
 DEFAULT_TIMEOUT_MS = 120000   # Claude Code's own default for a Bash call with no `timeout`
 
-# The plugin's scripts that take minutes on a real build (deid_scan of the project: 223 s in the foreground in
-# one build; check_tasks, walk_golden and the sweeps replay every task or control). In the foreground with a
+# The plugin's scripts that take minutes on a real build (check_tasks, walk_golden and the sweeps replay every task
+# or control). In the foreground with a
 # timeout over 2 minutes they block the main thread for their whole length; in the background the build keeps working
 # and the result arrives as a notification. reach.py and quick_check.py have their own pace rule.
 LONG_SCRIPT = re.compile(r"(?:\bpython[\d.]*\b|\buv\s+run\b|\./)[^|;&\n]*?(?:^|[\s/'\"])"
-                         r"(deid_scan|check_tasks|walk_golden|sweep_controls|check_env|check_ui_text|gates)\.py\b"
-                         r"([^|;&\n]*)|\bpython[\d.]*\s+(?:-\S+\s+)*-m\s+(deid_scan|check_tasks|walk_golden|sweep_controls|check_env|check_ui_text|gates)\b"
+                         r"(check_tasks|walk_golden|sweep_controls|check_env|check_ui_text|gates)\.py\b"
+                         r"([^|;&\n]*)|\bpython[\d.]*\s+(?:-\S+\s+)*-m\s+(check_tasks|walk_golden|sweep_controls|check_env|check_ui_text|gates)\b"
                          r"([^|;&\n]*)")
 # quick modes: help, and one task's replay (check_tasks/walk_golden --task: seconds, one golden)
 QUICK_ARGS = re.compile(r"(?:^|\s)(?:-h|--help|--version)(?:\s|$)")
@@ -647,7 +647,7 @@ def long_script_refusal(cmd: str, ti: dict, data: dict) -> str | None:
     """A lead's foreground run of a long plugin script (LONG_SCRIPT) in a solo build, sent with a Bash timeout over 2
     minutes (its own `timeout`, or the session default BASH_DEFAULT_TIMEOUT_MS when none is sent). Quick modes pass:
     --help, a single --task replay. Past the finish clock every script passes (no hold refuses the close-out, which
-    runs the gates and the privacy scan in the foreground). Only Bash calls reach it, so the Monitor tool passes; a
+    runs the gates in the foreground). Only Bash calls reach it, so the Monitor tool passes; a
     Bash call with no timeout cannot be told apart from Monitor's and is judged by the session default.
     Subagents are never held: a unit waits on its own check. Fails open."""
     try:

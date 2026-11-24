@@ -451,32 +451,6 @@ def test_probe_public_rejects_sso_redirect_and_wall(stubs):
         assert r.returncode == 1 and want in r.stdout, r.stdout
 
 
-def test_deid_default_scan_skips_copies_of_the_terms_file(tmp_path):
-    """verify/release trees under clone/evidence/ hold a copy of personal_data.txt; the copy is the list, not a leak,
-    while a real term anywhere else in the clone still fails the scan."""
-    root = make_project(tmp_path, {"personal_data_file": "clone/personal_data.txt"})
-    (root / "clone" / "personal_data.txt").write_text("Zorblax Quintavel\n")
-    (root / ".gitignore").write_text("clone/evidence/\nclone/runs/\nclone/personal_data.txt\n")
-    tree = root / "clone" / "evidence" / "ci" / "verify" / "tree-abc1234" / "clone"
-    tree.mkdir(parents=True)
-    shutil.copy(root / "clone" / "personal_data.txt", tree / "personal_data.txt")
-    r = run([sys.executable, str(SCRIPTS / "deid_scan.py")], root)
-    assert r.returncode == 0 and "RESULT: GREEN" in r.stdout, r.stdout + r.stderr
-    assert "scope: full" in r.stdout, r.stdout  # validation_report counts only a full scan
-    shipped = root / "app" / "names.txt"  # the same copy anywhere outside clone/evidence/ is a leak
-    shipped.parent.mkdir()
-    shutil.copy(root / "clone" / "personal_data.txt", shipped)
-    r = run([sys.executable, str(SCRIPTS / "deid_scan.py")], root)
-    assert r.returncode != 0 and "app/names.txt:1" in r.stdout + r.stderr, r.stdout + r.stderr
-    r = run([sys.executable, str(SCRIPTS / "deid_scan.py"), str(tree)], root)  # named on the command line: strict
-    assert r.returncode != 0 and "tree-abc1234/clone/personal_data.txt:1" in r.stdout + r.stderr, r.stdout + r.stderr
-    assert "scope: subset (1 path(s), 0 url(s), git diff -)" in r.stdout, r.stdout
-    shipped.unlink()
-    (tree / "notes.md").write_text("seen: zorblax quintavel\n")  # git-ignored (clone/evidence/): never ships
-    r = run([sys.executable, str(SCRIPTS / "deid_scan.py")], root)
-    assert r.returncode == 0, r.stdout + r.stderr
-
-
 TERM = "Zorblax Quintavel"
 
 
@@ -485,6 +459,11 @@ def _deid(root: Path, *args: str, env: dict | None = None) -> str:
     out = r.stdout + r.stderr
     assert "zorblax" not in out.lower() and "quintavel" not in out.lower(), out  # the matched text is never echoed
     return out
+
+
+def _ship(root: Path) -> str:
+    """ship_check.py's never_ship and frame_copy checks (the ship step's path and frame parts) on root."""
+    return "".join(run([sys.executable, str(SCRIPTS / "ship_check.py"), c], root).stdout for c in ("never_ship", "frame_copy"))
 
 
 def _png(path: Path, text: str) -> None:
@@ -548,177 +527,6 @@ def deid_root(tmp_path):
     (root / ".gitignore").write_text("clone/evidence/\nclone/runs/\nclone/personal_data.txt\nclone/frames/\n")
     commit(root, "ignore the terms file and frames", ".gitignore")
     return root
-
-
-@pytest.mark.parametrize("kind", ["path", "deleted", "message", "image", "small-image", "pdf", "fuzzy", "tag"])
-def test_deid_default_scan_covers_everything_that_ships(deid_root, kind):
-    """Shipping = tracked files, their names, images, and the whole git history: a term in any of them is RED, and the
-    hit line never echoes it (a file name is printed with the term masked)."""
-    assert "RESULT: GREEN" in _deid(deid_root)
-    want = _plant(deid_root, kind)
-    out = _deid(deid_root)
-    assert "RESULT: RED" in out and want in out, out
-    assert "scope: full" in out, out
-    assert "fix: term #N = line N of" in out, out  # what a hit means, so nobody reads the scanner to find out
-
-
-@pytest.mark.parametrize("term,text,hit", [
-    ("Zorblax Quintavel", "zorblx quintavel", True),    # 16 letters: 2 edits
-    ("Hollingsworth", "Holingsworht", True),            # deletion + transposition
-    ("Quintavel", "quintavelle", True),                 # 9 letters: 2 edits
-    ("Smyth", "Smythe", True),                          # 5 letters: 1 edit
-    ("Smyth", "Smithy", False),                         # 5 letters: 2 edits is too many
-    ("Jane", "Jnae", False),                            # under 5 letters: exact only
-    ("Smyth", "blacksmith", False),                     # fuzzy is word-boundary aware ("smith" alone is a hit)
-    ("Smyth", "smith", True),
-    ("Smyth", "blacksmyth", True),                      # ...but a literal term still matches inside a word
-    ("MRN-\\d{4}", "mrn-1234", True),                   # a regex term is unchanged
-    ("MRN-\\d{4}", "mrn-123", False),
-    ("(650) 555-2231", "_650__555-2231", True),        # 7+ digits: the digits with any separators
-    ("(650) 555-2231", "650.555.2231", True),
-    ("(650) 555-2231", "6505552231", True),
-    ("(650) 555-2231", "16505552231", False),           # the digit run must stand alone
-    ("(650) 555-2231", "6505552231 7", True),
-    ("(650) 555-2231", "65055522310", False),
-    ("MRN 48213377", "mrn_48213377", True),
-    ("1234 Calloway Street", "1234_Calloway", True),    # an address: house number + first street word
-    ("1234 Calloway Street", "21234 Calloway", False),
-    ("1234 Calloway Street", "1234 Main", False),
-    # an everyday word is a fuzzy hit only through vowel swaps (name spellings), never a consonant edit
-    ("Patel", "metabolic panel", False), ("Evans", '"evals": [', False), ("Clarke", "clerk", False),
-    ("Clark", "clerk", True), ("Reid", "reed", False),     # Reid: 4 letters, exact only
-    ("Patel", "Patel", True), ("Evans", "evans", True), ("Patel", "Pattel", True),  # exact, and a non-word typo
-    ("Lorde", "lords", False),  # an inflected everyday word ("lord"+s) is an everyday word: no consonant edit
-])
-def test_deid_fuzzy_term_match(tmp_path, term, text, hit):
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    (tmp_path / "t.txt").write_text(term + "\n")
-    assert bool(deid_scan.Terms(tmp_path / "t.txt").find(f"x {text} y")) is hit
-
-
-@pytest.mark.parametrize("term,text,hit", [
-    # names: initials + surname, nickname, either order, middle name or initial, split fields
-    ("Margaret Thornbury", "seen by M. Thornbury", True),
-    ("Margaret Thornbury", "M.Q. Thornbury", True),
-    ("Margaret Thornbury", "MQ Thornbury", True),
-    ("Margaret Thornbury", "Peggy Thornbury", True),
-    ("Margaret Thornbury", "THORNBURY, MARGARET Q", True),
-    ("Margaret Thornbury", "thornbury-margaret.json", True),
-    ("Margaret Thornbury", "Margaret Q. Thornbury", True),
-    ("Margaret Thornbury", "Margaret Quinn Thornbury", True),
-    ("Thornbury, Margaret", "Maggie thornbury", True),
-    ("Margaret Thornbury", '{"first_name": "Margaret",\n "mrn": "x",\n "last_name": "Thornbury"}', True),
-    ("Margaret Thornbury", '{\n "first": "Peggy",\n "a": 1,\n "b": 2,\n "c": 3,\n "last": "Thornbury"\n}', True),
-    ("Margaret Thornbury", "first Margaret / last Thornbury", True),
-    ("Margaret Thornbury", "Margaret\n\n\n\nThornbury", False),       # 5 lines apart, not one object
-    ("Margaret Thornbury", "R. Thornbury", False),
-    ("Margaret Thornbury", "Thornbury Street", False),
-    ("Thornbury", "the thornbury file", True),                         # a surname alone: unchanged
-    # dates: any common format, normalised to Y-M-D; year only never matches
-    ("03/04/1961", "March 4, 1961", True),
-    ("03/04/1961", "dob 4 Mar 61", True),
-    ("03/04/1961", "1961-03-04", True),
-    ("03/04/1961", "03.04.1961", True),
-    ("03/04/1961", "3/4/61", True),
-    ("March 4, 1961", "03/04/1961", True),
-    ("03/04/1961", "born 1961", False),
-    ("03/04/1961", "March 5, 1961", False),
-    ("03/04/1961", "13/04/1961", False),
-    # emails: %xx and HTML entities decoded, case, dots and +tag ignored in the local part
-    ("jane.okafor+clinic@example.org", "/api/p?email=jane.okafor%2Bclinic%40example.org", True),
-    ("jane.okafor@example.org", "JaneOkafor@Example.org", True),
-    ("janeokafor@example.org", "jane.okafor+x@example.org", True),
-    ("jane.okafor@example.org", "jane.okafor&#64;example.org", True),
-    ("jane.okafor@example.org", "jane.okafor%40example.org.evil", False),   # (a literal still matches as before)
-    ("jane.okafor@example.org", "xjane.okafor%40example.org", False),
-    # IDs and phones: the digit run may sit inside a token, never next to another digit
-    ("48213377", "MRN48213377", True),
-    ("48213377", "pt_48213377_chart", True),
-    ("48213377", "4821 33779", False),
-    ("(650) 555-2231", "650/555-2231", True),
-    ("123-45-6789", "123 45 6789", True),
-    ("123-45-6789", "chart_123456789.md", True),
-    # v3: HL7 timestamps, code date literals; a date inside a version string is not one
-    ("12/14/2024", "collected 20241214194000", True),
-    ("12/14/2024", "at 202412141940", True),
-    ("08/26/1975", '"dob": date(1975, 8, 26)', True),
-    ("08/26/1975", "datetime(1975, 8, 26, 9, 30)", True),
-    ("08/26/1975", "new Date(1975, 7, 26)", True),
-    ("08/26/1975", "new Date(1975, 8, 26)", False),
-    ("01/15/2026", "lib 2.4.1+20260115", False),
-    ("01/15/2026", "v3.2.1-build.20260115", False),
-    # v3: text normalised before matching: JS concatenation, adjacent SVG runs, identifiers, obfuscated emails
-    ("Aelosz Stoviovic", "n = \"Aelo\" + \"sz Stoviovic's\";", True),
-    ("Aelosz Stoviovic", "n = ['Stovio', 'vic, Aelosz'].join('')", True),
-    ("Aelosz Stoviovic", 'n = "Stovio" +\n  "vic, Aelosz";', True),
-    ("565-00-7100", '["565-", "00-", "7100"].join("")', True),
-    ("Aelosz Stoviovic", '<text><tspan>A. STOVI</tspan><tspan dx="0.4">OVIC</tspan></text>', True),
-    ("Aelosz Stoviovic", "function openStoviovicAeloszCase() {}", True),
-    # a block tag between two runs is a word break (a 3-letter name must not match across "file</div><div>La")
-    ("Ela", "<div><b>Phone:</b> Not on file</div><div><b>Label:</b> none</div>", False),
-    ("Quarrington", "<span>Quar<b>rington</b></span>", True),
-    ("Primrose Feskilenko", "<tr><td>Primrose</td><td>Feskilenko</td></tr>", True),
-    ("09/09/1955", "born_1955_09_09", True),
-    ("jane.okafor@mailbox.invalid", "jane.okafor [at] mailbox [dot] invalid", True),
-    ("jane.okafor@mailbox.invalid", "JANE.OKAFOR (at) MAILBOX (dot) INVALID", True),
-    # v4: segment formats separate a name's parts with * ^ | ~ /; X12 dates are D8*YYYYMMDD
-    ("Primrose Feskilenko", "NM1*IL*1*FESKILENKO*PRIMROSE****MI*TEST~", True),
-    ("Primrose Feskilenko", "PID|1||X||FESKILENKO^PRIMROSE^^^^L", True),
-    ("Primrose Feskilenko", "D0001TEST FESKILENKO/PRIMROSE   IP", True),
-    ("Primrose Feskilenko", "x|FESKILENKO|PRIMROSE|y", True),
-    ("Primrose Feskilenko", "x~FESKILENKO~PRIMROSE~y", True),
-    ("05/16/1942", "DMG*D8*19420516*F~", True),
-    ("9717 Gallowglass Way, Dayton, OH 45487", "N3*9717 GALLOWGLASS WAY~N4*DAYTON*OH*45487~", True),
-])
-def test_deid_variant_classes(tmp_path, term, text, hit):
-    """Users list the canonical form; the product carries variants (blind red-team set v2)."""
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    (tmp_path / "t.txt").write_text(term + "\n")
-    assert bool(list(deid_scan.Terms(tmp_path / "t.txt").text_hits(text))) is hit
-
-
-def test_deid_base64_is_its_own_class(tmp_path):
-    """A listed value base64-encoded in a JSON value is found, reported as (base64), at the line of the token."""
-    import base64
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    (tmp_path / "t.txt").write_text("Aelosz Stoviovic\n484-00-6043\n")
-    terms = deid_scan.Terms(tmp_path / "t.txt")
-    sc = deid_scan.Scanner(tmp_path, terms, b"")
-    blob = base64.b64encode(b"patient: Aelosz Stoviovic's ssn: 484-00-6043").decode()
-    sc.text("data/att.json", '{\n "a": 1,\n "b": "' + blob + '"\n}\n')
-    assert sc.hits == ["data/att.json:3: personal-data term #1 (base64)",
-                       "data/att.json:3: personal-data term #2 (base64)"], sc.hits
-    sc.hits.clear()
-    sc.text("data/plain.json", '{"b": "' + base64.b64encode(b"\x89PNG\x00\xff").decode() + 'AAAAAAAAAAAA"}')
-    assert sc.hits == []
-
-
-def test_deid_masks_a_path_hit_found_only_after_normalising(tmp_path):
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    (tmp_path / "t.txt").write_text("Aelosz Stoviovic\n")
-    terms = deid_scan.Terms(tmp_path / "t.txt")
-    assert terms.hits("app/openStoviovicAeloszCase.js")
-    assert "toviovic" not in terms.mask("app/openStoviovicAeloszCase.js").lower()
-
-
-def test_deid_export_dir_scans_text_images_and_names(deid_root):
-    """release runs `deid_scan --export DIR` on the built site before deploy: its text, images and file names."""
-    out_dir = deid_root / "dist"
-    (out_dir / "assets").mkdir(parents=True)
-    (out_dir / "index.html").write_text("<h1>Claims</h1>\n")
-    assert "RESULT: GREEN" in _deid(deid_root, "--export", str(out_dir))
-    (out_dir / "assets" / "zorblax-chart.js").write_text("x\n")
-    _png(out_dir / "assets" / "banner.png", TERM)
-    (out_dir / "index.html").write_text("<h1>Claims</h1>\n<p>Zorblax  Quintavel</p>\n")
-    out = _deid(deid_root, "--export", str(out_dir))
-    for want in ("dist/index.html:2: personal-data term #1", "dist/assets/banner.png: personal-data term #1 (image text)"):
-        assert want in out, out
-    (deid_root / "clone" / "personal_data.txt").write_text("Zorblax\n")
-    assert "dist/assets/***-chart.js: personal-data term #1 (file path)" in _deid(deid_root, "--export", str(out_dir))
 
 
 def _never_ship(root: Path, kind: str) -> str | None:
@@ -785,42 +593,9 @@ def test_deid_never_ship_paths(deid_root, kind):
     """Only shipped material must be clean: git-ignored files are skipped, while a never-ship path (frames, raw,
     aliases, the terms file, videos, ocr.json) that is tracked, in history, or not git-ignored is RED."""
     want = _never_ship(deid_root, kind)
-    out = _deid(deid_root)
+    out = _ship(deid_root)
     if want is None:
-        assert "RESULT: GREEN" in out, out
-    else:
-        assert "RESULT: RED" in out and want in out, out
-
-
-@pytest.mark.parametrize("pd", [None, "none", "NONE"])
-def test_deid_refuses_a_missing_or_none_declaration(tmp_path, pd):
-    """No downgrade: with real_people true (the default) an unset or "none" personal-data file is RED, and the fix
-    never offers "none"."""
-    root = make_project(tmp_path, {"personal_data_file": pd})
-    out = _deid(root)
-    assert "RESULT: RED" in out and "while real_people is true" in out and 'set it to "none"' not in out, out
-
-
-@pytest.mark.parametrize("intake,later,where,want", [
-    (False, False, "commit", None),  # the intake said test patients only: "none" is accepted
-    (True, True, "commit", None),
-    (True, False, "commit", "intake answer is binding"),
-    (True, False, "tree", "intake answer is binding"),
-    (True, "none", "tree", "intake answer is binding"),
-    ("unset", False, "commit", "intake answer is binding"),  # unset at intake means true
-    (False, True, "tree", "intake answer is binding"),
-])
-def test_deid_real_people_is_bound_at_intake(tmp_path, intake, later, where, want):
-    """real_people is read from the first commit holding clone/config.json; any later change is RED."""
-    cfg = {} if intake == "unset" else {"real_people": intake}
-    root = make_project(tmp_path, {**cfg, "personal_data_file": "none" if intake is False else "clone/personal_data.txt"})
-    conf = root / "clone" / "config.json"
-    conf.write_text(json.dumps({**json.loads(conf.read_text()), "real_people": later}))
-    if where == "commit":
-        commit(root, "later", "clone/config.json")
-    out = _deid(root)
-    if want is None:
-        assert "RESULT: GREEN" in out, out
+        assert "RESULT: RED" not in out, out
     else:
         assert "RESULT: RED" in out and want in out, out
 
@@ -830,23 +605,9 @@ def test_deid_unignored_evidence_is_one_red(deid_root):
     for i in range(3):
         _png(deid_root / "clone" / "evidence" / f"routes-1/s{i}.png", "hello")
     (deid_root / ".gitignore").write_text((deid_root / ".gitignore").read_text().replace("clone/evidence/\n", ""))
-    out = _deid(deid_root)
+    out = _ship(deid_root)
     reds = [ln for ln in out.splitlines() if ln.startswith("RED ")]
     assert len(reds) == 1 and "add clone/evidence/ to .gitignore" in reds[0], out
-
-
-@pytest.mark.parametrize("pd,real", [("none", True), (None, True), ("none", False)])
-def test_deid_without_a_terms_file_still_runs_the_full_scan(tmp_path, pd, real):
-    """A missing declaration is RED (unless the intake said no real people), and the scan still reports everything
-    else it can see (never-ship paths)."""
-    root = make_project(tmp_path, {"personal_data_file": pd, "real_people": real})
-    (root / "clone" / "frames" / "v").mkdir(parents=True)
-    (root / "clone" / "frames" / "v" / "f1.txt").write_text("frame\n")
-    git(root, "add", "-f", "clone/frames")
-    git(root, "commit", "-q", "-m", "frame")
-    out = _deid(root)
-    assert "RESULT: RED" in out and ("while real_people is true" in out) is real, out
-    assert "never-ship clone/frames/ tracked: 1 file(s)" in out, out
 
 
 @pytest.mark.parametrize("plant,want", [
@@ -868,9 +629,9 @@ def test_deid_image_copied_from_a_frame_is_red(deid_root, plant, want):
     if plant == "copy-in-history":
         git(deid_root, "rm", "-q", str(img))
         git(deid_root, "commit", "-q", "-m", "drop")
-    out = _deid(deid_root)
+    out = _ship(deid_root)
     if want is None:
-        assert "RESULT: GREEN" in out, out
+        assert "RESULT: RED" not in out, out
     else:
         assert "RESULT: RED" in out and want in out, out
 
@@ -914,17 +675,6 @@ def test_verify_tree_dir_is_private(tmp_path, stubs, plant):
     else:
         assert r.returncode == 2 and "symlink or not owned" in out, out
         assert not list((tmp_path / "elsewhere").iterdir()) if plant == "symlink" else True
-
-
-def test_deid_image_without_an_ocr_engine_is_red(deid_root, tmp_path_factory):
-    """An image that cannot be read is not proven clean: no Apple Vision and no tesseract is RED, not a silent skip."""
-    _png(deid_root / "app" / "shot.png", "hello")
-    commit(deid_root, "shot", "app")
-    shim, bin_ = tmp_path_factory.mktemp("shim"), tmp_path_factory.mktemp("bin")
-    (shim / "Vision.py").write_text("raise ImportError('blocked for the test')\n")
-    (bin_ / "git").symlink_to(shutil.which("git"))
-    out = _deid(deid_root, env={"PYTHONPATH": str(shim), "PATH": str(bin_)})
-    assert "RESULT: RED" in out and "no OCR engine" in out and "app/shot.png" in out, out
 
 
 def test_run_episode_logs_a_non_empty_reply_cut_off_at_max_tokens(monkeypatch):
@@ -1043,131 +793,17 @@ def _office(path: Path, kind: str, runs: list[str]) -> None:
         z.writestr(part, body)
 
 
-@pytest.mark.parametrize("kind", ["docx", "xlsx", "pptx", "odt", "ods"])
-def test_deid_office_documents_are_read(tmp_path, kind):
-    """v4: Office files were never read (fail-open). Their XML text is scanned, a value split across Word runs joined."""
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    (tmp_path / "t.txt").write_text("Zorblax Quintavel\n930-61-9181\n")
-    terms = deid_scan.Terms(tmp_path / "t.txt")
-    sc = deid_scan.Scanner(tmp_path, terms, b"")
-    f = tmp_path / f"letter.{kind}"
-    _office(f, kind, ["Re: QUINTA", "VEL, ZORB", "LAX ssn 930-6", "1-9181"])
-    sc.content(f"kb/letter.{kind}", f.name, f.read_bytes(), f)
-    assert sc.hits == [f"kb/letter.{kind}: personal-data term #1 (document text)",
-                       f"kb/letter.{kind}: personal-data term #2 (document text)"], sc.hits
-    sc.hits.clear()
-    sc.content("kb/bad.docx", "bad.docx", b"not a zip", None)
-    assert sc.hits == ["kb/bad.docx: document could not be read (BadZipFile)"], sc.hits
-
-
-def test_deid_unread_binary_is_a_warn_never_silent(deid_root):
-    """A shipped binary no extractor reads is named in a WARN; fonts are known-safe; a .gz is decompressed and read."""
-    import gzip
-    app = deid_root / "app"
-    app.mkdir(exist_ok=True)
-    (app / "font.woff2").write_bytes(b"wOF2\0\0\x01")
-    commit(deid_root, "font", "app")
-    assert "not scanned (binary)" not in _deid(deid_root)
-    (app / "blob.bin").write_bytes(b"\0\x01\x02" + TERM.encode())
-    (app / "seed.json.gz").write_bytes(gzip.compress(f'{{"n": "{TERM}"}}'.encode()))
-    commit(deid_root, "blobs", "app")
-    out = _deid(deid_root)
-    assert "WARN not scanned (binary): 1 file(s); first: app/blob.bin" in out, out
-    assert "app/seed.json.gz:1: personal-data term #1" in out, out
-
-
-def test_ci_watch_docs_only_commit_inherits_only_after_a_privacy_scan(watcher):
-    """A commit that changes only *.md inherits the last verify, but deid_scan and carry_over still run on it: a
-    recorded name in REPORT.md must not ride in on an inherited GREEN."""
+def test_ci_watch_docs_only_commit_inherits_the_last_result(watcher):
+    """A commit that changes only *.md inherits the last verify (no check reads a *.md file), with no rerun."""
     proj, sha, go = watcher
-    sd = proj.parent / "scripts"
-    for f in SCRIPTS.glob("*.py"):
-        (sd / f.name).symlink_to(f)
-    v = proj / "clone" / "frames" / "rec1"
-    v.mkdir(parents=True)
-    (v / "index.json").write_text(json.dumps([{"frame": "rec1_t00000", "t": 0.0}]))
-    (v / "ocr.json").write_text(json.dumps({"rec1_t00000": "Worklist  Inbox\n"}))
-    with (proj / ".gitignore").open("a") as fh:
-        fh.write("clone/frames/\n")
-    commit(proj, "ignore frames", ".gitignore")
     ci = proj / "clone" / "evidence" / "ci"
     r, calls = go("green")
     assert calls == 1, r.stdout
-    (proj / "REPORT.md").write_text("Built the worklist.\n")
-    clean = commit(proj, "report", "REPORT.md")
-    r, calls = go("green")
-    line = first_line(ci / f"{clean}.txt")
-    assert calls == 1 and line.startswith(f"RESULT: GREEN {clean} (docs-only") and "deid GREEN" in line, r.stdout
     (proj / "REPORT.md").write_text("Patient Zorblax Quintavel was the example.\n")
-    leak = commit(proj, "report", "REPORT.md")
+    docs = commit(proj, "report", "REPORT.md")
     r, calls = go("green")
-    line = first_line(ci / f"{leak}.txt")
-    assert calls == 1 and line.startswith(f"RESULT: RED {leak} (docs-only") and "deid" in line, r.stdout
-    assert "zorblax" not in (ci / f"{leak}.txt").read_text().lower()
-    assert (ci / "LATEST").read_text().strip() == clean  # a later md commit inherits a verify, never this RED
+    line = first_line(ci / f"{docs}.txt")
+    assert calls == 1 and line.startswith(f"RESULT: GREEN {docs} (docs-only") and "inherited" in line, r.stdout
+    assert (ci / "LATEST").read_text().strip() == docs
 
 
-def test_deid_outside_git_reads_clone_evidence(tmp_path):
-    """No repo, so no never-ship check: a screenshot under clone/evidence/ is scanned like any file."""
-    (tmp_path / "clone").mkdir()
-    (tmp_path / "clone" / "config.json").write_text(json.dumps({"base_url": "http://127.0.0.1:9",
-                                                               "personal_data_file": "clone/personal_data.txt"}))
-    (tmp_path / "clone" / "personal_data.txt").write_text(f"{TERM}\n")
-    _png(tmp_path / "clone" / "evidence" / "x.png", TERM.upper())
-    out = _deid(tmp_path)
-    assert "RESULT: RED" in out and "clone/evidence/x.png: personal-data term #1 (image text)" in out, out
-
-
-@pytest.mark.parametrize("term,text,hit", [
-    # a one-word term inside a longer everyday word is that word, not the name ("ray" in "array");
-    # standing alone in any case, or inside a word that is not an everyday word, it still counts
-    ("Ray", "const array = []", False), ("Ray", "rayon", False), ("Ray", "STRAY", False),
-    ("Ray", "seen by Ray today", True), ("Ray", "RAY, JOHN", True), ("Ray", "openRayCase()", True),
-    ("Ray", "ray_id", True), ("Ray", "x-ray", True), ("Will", "this will fail", True),
-    ("Lee", "username lee", True), ("Smith", "jsmith", True), ("Smith", "JSMITH", True),
-    ("Smith", "blacksmith", False),  # an everyday word holding the surname
-])
-def test_deid_term_inside_an_everyday_word(tmp_path, monkeypatch, term, text, hit):
-    sys.path.insert(0, str(SCRIPTS))
-    import deid_scan
-    # the host dictionary differs (CI has none): pin the everyday words this test relies on
-    monkeypatch.setattr(deid_scan, "KNOWN_WORDS", frozenset({"array", "rayon", "stray", "blacksmith", "will", "ray",
-                                                            "smith", "const", "seen", "today"}))
-    (tmp_path / "t.txt").write_text(term + "\n")
-    assert bool(deid_scan.Terms(tmp_path / "t.txt").find(f"x {text} y")) is hit
-
-
-def test_the_softwares_own_name_from_a_title_bar_is_listed_mapped_and_red_when_shipped(deid_root):
-    """An EHR product's name read from the window title can be an everyday word, which no name or organisation
-    harvester lists and personal_data drops. Synthetic ones here: a coined title-bar
-    name ("Lumetrix"; a title segment of only dictionary words is a tab strip) and an everyday-word brand
-    after "Powered by" ("Lighthouse")."""
-    skills = SCRIPTS.parents[1]
-    for d in ("trace-recordings", "clone-from-videos", "build-environment"):
-        sys.path.insert(0, str(skills / d / "scripts"))
-    import prep  # noqa: PLC0415
-    import quick_prepare  # noqa: PLC0415
-    texts = {f"f{i}": f"Search\nOps • Lumetrix • *TRAINING UNIT 4\nReferral {i}\nOrder\nPowered by Lighthouse"
-             for i in range(3)}
-    texts["f9"] = "Search\nA • Brovane • *TRAINING UNIT 4\nOrder"  # one frame: not a title the app keeps
-    found = prep.pd_terms(texts, None)
-    assert found["lumetrix"]["cat"] == found["lighthouse"]["cat"] == "vendors and products", found
-    assert "brovane" not in found, found
-    clone = deid_root / "clone"
-    prep.write_draft(clone, found, 4, 4)
-    keep, _ = quick_prepare.personal_data(clone / "private" / "pd_draft.txt", clone / "private" / "none.json")
-    assert "Lighthouse" in keep, keep  # an everyday word, kept because it is the software's name
-    (clone / "config.json").write_text(json.dumps({**json.loads((clone / "config.json").read_text()),
-                                                   "clock": "2026-02-02T09:00:00Z"}))
-    assert prep.surrogate_map(deid_root, found)
-    org = json.loads((clone / "private" / prep.DRAFT_MAP).read_text())["maps"]
-    sur = next(m["lighthouse"] for m in org.values() if isinstance(m, dict) and "lighthouse" in m)
-    assert sur and "lighthouse" not in sur.lower(), org
-    (clone / "personal_data.txt").write_text("\n".join(keep) + "\n")
-    out_dir = deid_root / "dist"
-    out_dir.mkdir()
-    (out_dir / "index.html").write_text(f"<title>{sur}</title>\n")
-    assert "RESULT: GREEN" in _deid(deid_root, "--export", str(out_dir))
-    (out_dir / "index.html").write_text("<title>Lighthouse</title>\n")
-    assert "dist/index.html:1: personal-data term #1" in _deid(deid_root, "--export", str(out_dir))

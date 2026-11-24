@@ -79,8 +79,8 @@ def text_ceiling(root: Path, names: list[str], want: list[str], cache: dict) -> 
 
 
 def compute(root: Path) -> dict[str, dict]:
-    from text_coverage import private_terms, wanted  # noqa: PLC0415
-    want = wanted(root / "clone" / "private" / "packets", private_terms(root))
+    from text_coverage import record_terms, wanted  # noqa: PLC0415
+    want = wanted(root / "clone" / "private" / "packets", record_terms(root))
     cache: dict = {}
     out = {}
     for sid, names in key_frames(root).items():

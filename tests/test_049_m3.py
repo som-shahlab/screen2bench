@@ -1,4 +1,4 @@
-"""Golden repair and the privacy pass run as units, not on the lead (fanout.py --repair / --privacy), and
+"""Golden repair runs as units, not on the lead (fanout.py --repair), and
 full task checks of one repo run one at a time."""
 import json
 import os
@@ -80,36 +80,6 @@ def test_repair_sends_a_task_fault_to_its_task_unit_and_an_app_fault_to_the_scre
     assert f"--claim task-orders-1 {tasks / 'orders-1.json'}" in out
     assert f"--claim fix-{g} {proj / 'app' / 'screens' / f'{g}.js'}" in out
     assert "Spawn every unit in ONE message" in out and "Do not repair these goldens yourself" in out
-
-
-def test_privacy_unit_waits_for_every_other_unit_to_be_final(proj, capsys):
-    c = claims_dir(proj)
-    (c / "fix-g1").write_text(f"{int(time.time())}\napp/screens/g1.js\n")
-    assert fanout.main([str(proj), "--privacy"]) == 2
-    out = capsys.readouterr().out
-    assert "--privacy refused: fix-g1 still hold(s) a live claim" in out
-    assert not (proj / "clone" / "private" / "fanout" / "privacy.md").exists()
-    (c / "fix-g1").rename(c / ".released-fix-g1")   # its --final commit
-    assert fanout.main([str(proj), "--privacy"]) == 0
-    out = capsys.readouterr().out
-    b = (proj / "clone" / "private" / "fanout" / "privacy.md").read_text()
-    own = f"{proj / 'app'} {proj / 'actions'} {proj / 'data'} {proj / 'server.py'}"
-    assert f"--claim privacy {own}" in out and "subagent_type bench-clone:builder" in out
-    assert "privacy_fix.py" in b and "privacy_gate.sh" in b and f"--final privacy {own}" in b
-
-
-def test_a_unit_commit_after_the_privacy_claim_is_left_out(cu_proj, capsys):
-    p = cu_proj
-    assert fanout.main([str(p), "--privacy"]) == 0
-    claim = next(ln for ln in capsys.readouterr().out.splitlines() if "--claim privacy" in ln)
-    r = subprocess.run(claim, shell=True, cwd=p, capture_output=True, text=True, timeout=120)
-    assert r.stdout.strip().endswith("CLAIMED privacy 4 paths"), r.stdout + r.stderr
-    (p / "app" / "screens" / "g1.js").write_text("export const g1 = 1;\n")
-    (p / "actions").mkdir(exist_ok=True)
-    (p / "actions" / "g1.py").write_text("X = 1\n")   # a fix unit's form actions are app code too
-    r = cu(p, "fix-g1", "app/screens/g1.js", "actions/g1.py")
-    assert "left out 2 file(s) unit privacy is still building" in r.stdout and r.stdout.rstrip().endswith(
-        "NOTHING fix-g1"), r.stdout
 
 
 HARNESS = """

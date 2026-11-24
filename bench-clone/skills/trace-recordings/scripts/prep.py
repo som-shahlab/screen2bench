@@ -1,4 +1,4 @@
-"""Prep: recordings -> frames, de-duplicated, OCR'd and grouped into candidate screens; a personal-data draft and one
+"""Prep: recordings -> frames, de-duplicated, OCR'd and grouped into candidate screens; a record-term cache and one
 packet per screen. Scripted, no model calls, safe to run in the background (prep.sh runs it at low priority).
 
 Usage (from the clone project, or name the dirs):
@@ -10,29 +10,25 @@ Steps:
               frames, settings, index.json and contact sheets as extract_frames.py; a video whose index.json is newer
               than it is reused (--force re-extracts). Then gap fill: a frame every --fill-every s where the screen
               drifted from the last kept frame without one big change (a slow scroll), entries marked "fill": true.
-              Measured on one app: 6 of the draft's 10 misses were shown only in such stretches.
+              Measured on one app: 6 of the harvest's 10 misses were shown only in such stretches.
   2. dedupe   a frame near-identical to an earlier kept frame of the same size (any video; at quarter size at most
               DUP_FRAC of pixels differ by > DUP_LEVEL grey levels: a cursor move, a revisit) is a duplicate of it.
               Only kept frames are OCR'd; a duplicate inherits its original's text and screen.
   3. OCR      ONE engine, by default the checks' own (check_ui_text.ocr_backend: Apple Vision on macOS, else
               tesseract via frame_evidence.tesseract_boxes), --jobs processes. Boxes are cached per video in
-              clone/frames/<stem>/ocr_words.json, and ocr.json (the check_ui_text/carry_over text cache) gets exactly
+              clone/frames/<stem>/ocr_words.json, and ocr.json (the check_ui_text text cache) gets exactly
               the text those checks would write; --ocr naming another engine leaves ocr.json alone. On one app's
               recordings both engines found the same hand-list values on the same 125 frames (147 each); Vision was
               over 10x faster at background priority, hence the default.
-  4. PD draft clone/private/pd_draft.txt: candidate personal-data terms in deid_scan's terms-file format, by category,
-              most frequent first: names after a field label, names in person context, unlabelled "LAST, First"
-              cells and "Dr. Last" (carry_over's harvesters plus those two rules), organisation names, and every
-              identifier-shaped value carry_over extracts (IDs, dates, phones, emails, SSNs, ZIPs, addresses; the
-              fictional 555-01XX range too; short zero-padded counters excepted); each name also as its surname alone.
-              The coordinator confirms it into the personal-data file; it is never the guarantee (the deid hooks and
-              privacy gates are). clone/private/pd_draft.json says where each term was seen.
-              With clone/config.json present, surrogates.py map runs over the draft's names, IDs, phones, emails,
-              addresses, ZIPs, organisations and dates (one record, one shift) ->
-              clone/private/surrogates-pd_draft_surrogates.json.
+  4. terms    clone/private/record_terms.json: the record values the frames show, by category: names after a field
+              label, names in person context, unlabelled "LAST, First" cells and "Dr. Last" (words.py's harvesters
+              plus those two rules), organisation names, and every value-shaped span words.py extracts (IDs, dates,
+              phones, emails, SSNs, ZIPs, addresses; short zero-padded counters excepted); each name also as its
+              surname alone; with each term's frame count and first frame. A machine cache: it decides which lines
+              are data and which interface text (packets, brief, text checks); nothing is replaced anywhere.
   5. screens  a blank or loading frame (under 3 interface words, or a "Loading..." line and at most 8) belongs to no
               screen and never splits a visit. Consecutive frames of one video form a visit; a new visit starts when
-              the interface words (OCR words of 3+ letters, personal-data terms, digits and months removed) overlap
+              the interface words (OCR words of 3+ letters, record values, digits and months removed) overlap
               the previous frame's by less than SEG_J (or by less than SEG_J_VISUAL across a large repaint). A visit
               joins the first page whose words overlap its own by MERGE_J or more. A page of 4+ frames then splits by
               its body: the words on 60%+ of its frames are its shell (header, sidebar, tab strip), and a visit
@@ -43,12 +39,11 @@ Steps:
   6. packets  clone/private/packets/<id>/packet.json + checklist.txt: 1-3 key frames of its main state (the most typical
               frame, the one with the most text of its own (an open dialog or menu), the one with the most text) plus
               one per other state, "states" (id, frames, seen_in, key_frame), the on-screen text
-              checklist in reading order with boxes (every personal-data term, name token and identifier-shaped value
-              replaced through clone/private/surrogates-*.json when a map knows it, a coordinator's map before the
-              draft's, else <PD>), dominant colours and rough layout bands. Frames stay where they are; packets name
+              checklist in reading order with boxes, as recorded (each line "data" when it holds a record value or a
+              digit, else "ui"), dominant colours and rough layout bands. Frames stay where they are; packets name
               their paths. clone/private/packets/index.json lists every frame's duplicate and screen.
 Everything written is never-ship (clone/frames/, clone/private/). Output: one line, counts only, never a value:
-  PREP: <frames> frames, <kept> kept, <screens> screens, <terms> PD terms, <s>s -> clone/private/packets/
+  PREP: <frames> frames, <kept> kept, <screens> screens, <terms> record terms, <s>s -> clone/private/packets/
 ERROR (exit 2): no clone/ dir, no videos, ffmpeg/pillow/numpy or an OCR engine missing, or a video that does not decode.
 """
 from __future__ import annotations
@@ -79,7 +74,13 @@ OCR_VERSION = 1
 SAVE_EVERY = 25
 MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "january",
           "february", "march", "april", "june", "july", "august", "september", "october", "november", "december"}
-PD = "<PD>"
+VALUE = "<RV>"  # a record value in a comparison key (Values.key); never written to any output
+RECORD_TERMS = "record_terms.json"
+# the screen-segmentation signature's line form: "raw" (the line as recorded) or "rv" (Values.key, each record value
+# one VALUE token). One switch for prep's grouping and the brief's per-frame signature; chosen by measurement against
+# c19's packets on the 3 apps' recordings: neither equals c19's grouping (its signature held per-value surrogate words).
+# "rv" ships: it is what 0.57/0.58 shipped and the c21 builds made with it were scored; "raw" is untested in a build
+SEG_KEY = "rv"
 
 
 class PrepError(Exception):
@@ -109,7 +110,7 @@ def frames_for(root: Path, video: Path, a) -> list[dict]:
 def fill_gaps(out: Path, video: Path, index: list[dict], every: float) -> list[dict]:
     """Adds a frame every `every` s wherever the screen drifted from the last kept frame without one big change (a
     slow scroll, a list paging in): scene-change extraction misses those, and a value they show is in no frame.
-    Measured on one app: 6 of 10 draft misses were shown only in such a stretch. Added entries carry "fill": true."""
+    Measured on one app: 6 of 10 harvest misses were shown only in such a stretch. Added entries carry "fill": true."""
     import tempfile
 
     import numpy as np
@@ -192,7 +193,7 @@ def dedupe(frames: list[dict], jobs: int) -> dict[str, str]:
 
 # ---------------------------------------------------------------- 3. OCR
 def checks_engine() -> str | None:
-    """The engine check_ui_text/carry_over cache ocr.json with (Apple Vision, else tesseract)."""
+    """The engine check_ui_text caches ocr.json with (Apple Vision, else tesseract)."""
     try:
         from check_ui_text import ocr_backend
         return ocr_backend()
@@ -279,7 +280,7 @@ def lines_of(words: list) -> list[tuple[str, list[int]]]:
                                          max(w[4] for w in s)]) for s in out]
 
 
-# ---------------------------------------------------------------- 4. personal-data draft
+# ---------------------------------------------------------------- 4. record terms
 CELL_LF = re.compile(r"(?<![A-Za-z])([A-Z][A-Za-z'\-]+),[ \t]*([A-Z][A-Za-z'\-]+)(?:[ \t]+([A-Z])\.?)?(?![A-Za-z])")
 DR = re.compile(r"(?<![A-Za-z])Dr\.?[ \t]+([A-Z][A-Za-z'\-]+)(?:[ \t]+([A-Z][A-Za-z'\-]+))?(?![A-Za-z])")
 CATS = ["names after a field label", "names in person context", "unlabelled Last, First cells and Dr. names",
@@ -302,8 +303,8 @@ PERSON_HEAD = {"provider", "physician", "attending", "attending physician", "ref
                "pcp", "surgeon", "clinician", "doctor", "prescriber", "servicing provider"}
 TOKEN_RX = re.compile(r"[a-z0-9]+")
 # a one-word organisation (a payer or vendor named by one word, often an everyday one) under one of these column heads
-# is drafted as "organisation_word": never an active term (an everyday word would scrub the interface), matched by the
-# stop hook only in seed and data files, case as recorded (build_hold.orgword_hits)
+# is listed as "organisation_word": never a term that marks a line as data (an everyday word would read the interface as
+# data); values_for leaves it out
 ORGWORD_HEAD = {"vendor", "vendor name", "supplier", "supplier name", "manufacturer", "facility",
                 "facility name"}
 ORGWORD_CAT = "organisation_word"
@@ -314,7 +315,7 @@ PAYER_WORDS = {"health", "healthcare", "insurance", "plan", "plans", "care", "me
                "mutual", "alliance", "assurance", "benefit", "benefits", "life", "casualty", "indemnity", "hmo", "ppo"}
 # a plan category, not a payer: a programme word with nothing but regulatory category words ("Medicare Advantage",
 # "Gold PPO", "Medicare Part D"). Both lists are closed and hold no product word (plus, choice, select, preferred, ...),
-# which carriers brand: any other word ("Golden", "Plus", a coined or census word) keeps the term mapped
+# which carriers brand: any other word ("Golden", "Plus", a coined or census word) keeps it a payer term
 PLAN_PROGRAM = {"medicare", "medicaid", "tricare", "champva", "hmo", "ppo", "epo", "pos"}
 PLAN_TIERS = {"bronze", "silver", "gold", "platinum", "catastrophic", "advantage", "supplement", "supplemental",
               "part", "original", "traditional", "dual"}
@@ -386,9 +387,9 @@ def labelled_and_column_terms(texts: dict[str, str], words: dict[str, list] | No
     return out
 
 
-def pd_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dict[str, dict]:
+def harvest_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dict[str, dict]:
     """{term: {"cat", "frames": [ids]}} from every kept frame's OCR text (and its word boxes, for table columns)."""
-    import carry_over as co
+    import words as co
     found: dict[str, dict] = {}
     seen_line: dict[str, list] = {}
 
@@ -409,12 +410,8 @@ def pd_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dic
         if given:
             add(_title([given[0], last]), cat, fid)
         add(_title([last]), cat, fid)
-    from deid_scan import NICKNAMES, known
-    try:
-        from surrogates import FIRST, LAST
-    except Exception:  # noqa: BLE001 - a broken sibling must not stop the draft; the nickname list still counts
-        FIRST, LAST = [], []
-    names = {w.lower() for w in FIRST + LAST} | set(NICKNAMES) | {n for v in NICKNAMES.values() for n in v}
+    from words import FAMILY_NAMES, GIVEN_NAMES, NICKNAMES, known
+    names = {w.lower() for w in GIVEN_NAMES + FAMILY_NAMES} | set(NICKNAMES) | {n for v in NICKNAMES.values() for n in v}
 
     def name_like(toks: list[str], text: str) -> bool:
         """A harvested person needs one word that is a listed first name or surname, or no dictionary word ("Same
@@ -433,12 +430,12 @@ def pd_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dic
                 person(last, given, CATS[1], fid)
         for m in CELL_LF.finditer(text):
             last, first = m.group(1).lower(), m.group(2).lower()
-            if co._distinct(last) and co._distinct(first) and not {last, first} <= co._COMMON \
-                    and last not in co._CRED and first not in co._CRED:
+            if co.distinct(last) and co.distinct(first) and not {last, first} <= co.COMMON \
+                    and last not in co.CRED and first not in co.CRED:
                 person(last, [first], CATS[2], fid)
         for m in DR.finditer(text):
             ws = [w.lower() for w in m.groups() if w]
-            if all(co._distinct(w) for w in ws):
+            if all(co.distinct(w) for w in ws):
                 person(ws[-1], ws[:-1], CATS[2], fid)
         for org in co.harvest_orgs(text):
             add(_title(org), CATS[3], fid)
@@ -460,12 +457,12 @@ def pd_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dic
             continue
         if kind == "org":
             # a status, department or placeholder cell next to the column ("Pending", "Ophthalmology - Retina") is
-            # all ordinary words: listing it would scrub the interface, so it counts only with a payer word in it
+            # all ordinary words: listing it would read the interface as data, so it counts only with a payer word in it
             if any(not c.isalnum() and c not in " '&.-" for c in val):
                 continue
             if any(not known(t) for t in toks) or (len(toks) >= 2 and set(toks) & PAYER_WORDS):
                 add(val, CATS[3], fid)
-        elif 2 <= len(toks) <= 3 and co._distinct(toks[-1]) and not set(toks) & co._CRED \
+        elif 2 <= len(toks) <= 3 and co.distinct(toks[-1]) and not set(toks) & co.CRED \
                 and name_like(toks, texts[fid]):  # "Medication Name" under a Provider heading
             person(toks[-1], toks[:-1], CATS[0], fid)
     person_words = names | {w for e in found.values() if e["cat"] in CATS[:3] for w in e["term"].lower().split()}
@@ -473,8 +470,8 @@ def pd_terms(texts: dict[str, str], words: dict[str, list] | None = None) -> dic
         for fid in fs:
             add(t, CATS[-1], fid)
         # the software's name, though an organisation or id harvester listed it under another class; never a name a
-        # person harvester listed ("App - First Last - TRAINING" in a title bar): mapped as an organisation, its
-        # first name left the masker's name tokens. Names win.
+        # person harvester listed ("App - First Last - TRAINING" in a title bar): listed as an organisation, its
+        # first name left the classifier's name tokens. Names win.
         if t.lower() in found and found[t.lower()]["cat"] not in CATS[:3]:
             found[t.lower()]["cat"] = CATS[-1]
     for w, fs in orgwords.items():
@@ -501,12 +498,12 @@ def vendor_terms(texts: dict[str, str], words: dict[str, list] | None = None,
     TITLE_LINES lines with 2+ separators) seen on TITLE_FRAMES+ frames, 1-3 capitalised words of letters, not all
     capitals (TRAINING UNIT, PROD) and not interface words, on a tab-strip line (TAB_SEGS+ segments) with a word no
     dictionary has (a tab strip's labels
-    listed as vendors turned every such tab label into an organisation surrogate); and
+    listed as vendors turned every such tab label into an organisation value); and
     every brand after Powered by or a copyright sign and year, or before a trademark sign (a bare © or ® is often an
     icon OCR misread), everyday words or not. With word boxes, a coined capitals-then-lower word in the top band (S7
     below); `names` are person-name words, never made vendors there."""
-    import carry_over as co
-    from deid_scan import known
+    import words as co
+    from words import known
     seen: dict[str, list[str]] = {}
     for fid, text in texts.items():
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
@@ -517,14 +514,14 @@ def vendor_terms(texts: dict[str, str], words: dict[str, list] | None = None,
             for sg in segs:
                 ws = sg.split()
                 if 1 <= len(ws) <= 3 and all(re.fullmatch(r"[A-Z][A-Za-z&'\-]{2,}", w) for w in ws) \
-                        and not sg.isupper() and not all(w.lower() in co._GENERIC for w in ws) \
+                        and not sg.isupper() and not all(w.lower() in co.GENERIC for w in ws) \
                         and (len(segs) < TAB_SEGS or not all(known(w) for w in re.findall(r"[A-Za-z]+", sg))):
                     seen.setdefault(sg, []).append(fid)
     out = {t: fs for t, fs in seen.items() if len(set(fs)) >= TITLE_FRAMES}
     for fid, text in texts.items():
         for m in BRAND.finditer(text):
             t = (m.group("a") or m.group("b")).strip(" .")
-            if t and not all(w.lower() in co._GENERIC for w in t.split()):
+            if t and not all(w.lower() in co.GENERIC for w in t.split()):
                 out.setdefault(t, []).append(fid)
     # a brand mark in the chrome: a camelCase or all-capitals (5+ letters) word no dictionary has, on a frame's
     # first line on TITLE_FRAMES+ frames or on CHROME_FRAC of one recording's frames (a window header, a
@@ -537,7 +534,7 @@ def vendor_terms(texts: dict[str, str], words: dict[str, list] | None = None,
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         for n, ln in enumerate(lines):
             for w in set(CHROME_WORD.findall(ln)):
-                if known(w.lower()) or w.lower() in co._GENERIC or w.lower() in CODE_WORDS or \
+                if known(w.lower()) or w.lower() in co.GENERIC or w.lower() in CODE_WORDS or \
                         not (re.search(r"[a-z][A-Z]", w) or (w.isupper() and len(w) >= 5)):
                     continue
                 if n == 0:
@@ -559,7 +556,7 @@ def vendor_terms(texts: dict[str, str], words: dict[str, list] | None = None,
         rec = fid.split("/")[0]
         height[rec] = max([height.get(rec, 0), *(w[4] for w in ws)])
     top: dict[str, set] = {}
-    skip = set(co._GENERIC) | CODE_WORDS | {n.lower() for n in names}
+    skip = set(co.GENERIC) | CODE_WORDS | {n.lower() for n in names}
     for fid, ws in (words or {}).items():
         band = TOP_BAND * height[fid.split("/")[0]]
         for w in {w for r in ws if r[2] < band for w in CHROME_WORD.findall(r[0])}:
@@ -612,20 +609,19 @@ def drop_interface_names(found: dict[str, dict], texts: dict[str, str],
     """Mark name candidates that look like interface words for review instead of listing them as active terms (the
     one draft blocked 16 of an app's 198 interface strings with label words taken for names, such as a column
     heading). A candidate is marked when every word of it is a field-label word: it sits in the 1-3 words
-    before a ':' on 2+ frames, or is one of carry_over's generic interface words. A one-word candidate that is also a
-    word of a kept multi-word name (a surname) is never marked. Marked terms are written as commented review lines,
-    never dropped silently: the coordinator re-activates any that is a real name.
+    before a ':' on 2+ frames, or is one of words.py's generic interface words. A one-word candidate that is also a
+    word of a kept multi-word name (a surname) is never marked. Marked terms keep "review": true in record_terms.json,
+    never dropped silently.
     An organisation the recordings show as a field label, or as fixed interface text with no organisation-type word
-    (chrome_terms), is marked too and left out of the surrogate map: mapped, the commit scrub rewrote that recorded
-    label at every commit; so is a plan category (plan_category: "Medicare Advantage", "Gold PPO"), though it has a
+    (chrome_terms), is marked too, so is a plan category (plan_category: "Medicare Advantage", "Gold PPO"), though it has a
     payer word. A vendor or product name (its own category) is still mapped."""
-    import carry_over as co
+    import words as co
     seen: dict[str, set] = {}
     for fid, text in texts.items():
         for m in LABEL.finditer(text):
             for w in m.group(1).lower().split():
                 seen.setdefault(w, set()).add(fid)
-    label = {w for w, fs in seen.items() if len(fs) >= 2} | set(co._GENERIC)
+    label = {w for w, fs in seen.items() if len(fs) >= 2} | set(co.GENERIC)
     names = set(CATS[:3])
     in_full = {w for e in found.values() if e["cat"] in names and len(e["term"].split()) > 1
                and not all(t in label for t in e["term"].lower().split()) for w in e["term"].lower().split()}
@@ -635,9 +631,8 @@ def drop_interface_names(found: dict[str, dict], texts: dict[str, str],
         if e["cat"] in names and toks and all(t in label for t in toks) and not (len(toks) == 1 and toks[0] in in_full):
             e["review"] = True
         # interface labels stacked under a "Payer" heading (short field labels on most frames) would be drafted as
-        # payer organisations, mapped, and renamed in the app at every commit, and the build would spend its calls
-        # restoring them. An organisation every word of which is a field label is reviewed, not
-        # mapped, unless it has an organisation-type word (a real payer named like a label still gets a surrogate).
+        # payer organisations, and the build would spend its calls on them as record values. An organisation every word of which is a field label is reviewed, not
+        # kept, unless it has an organisation-type word (a payer named like a label stays a term).
         elif e["cat"] == "organisations" and toks and all(t in label for t in toks) and \
                 (not set(toks) & org_type or plan_category(toks)):
             e["review"] = e["label_org"] = True
@@ -653,62 +648,40 @@ def drop_interface_names(found: dict[str, dict], texts: dict[str, str],
     return found
 
 
-def write_draft(clone: Path, found: dict[str, dict], n_frames: int, n_kept: int) -> None:
+def write_record_terms(clone: Path, found: dict[str, dict]) -> None:
+    """clone/private/record_terms.json: every harvested term with its category, frame count, first frame and review
+    flag. A machine cache (never a list to act on): brief.py and the text checks rebuild the same value classifier
+    from it, so their ui/data split matches the packets'."""
     priv = clone / "private"
     priv.mkdir(parents=True, exist_ok=True)
-    # a solo build read "NOT the list ... then copy" after quick_prepare had copied it, re-copied it by
-    # hand and appended 87 surrogate values as personal data
-    lines = [f"# personal-data DRAFT from OCR of {n_kept} kept frames ({n_frames} extracted), by prep.py. If the",
-             "# personal-data file (config personal_data_file) already lists terms, quick_prepare copied them, filtered:",
-             "# edit that file, never copy this draft over it. Otherwise confirm or delete each line, add what OCR",
-             "# missed, and copy the confirmed lines there. Invented (surrogate) values never go in that file. Never ship: clone/private/ is git-ignored. Most frequent first."]
-    for cat in CATS:
-        es = sorted((e for e in found.values() if e["cat"] == cat and not e.get("review")),
-                    key=lambda e: (-len(e["frames"]), e["term"].lower()))
-        if es:
-            lines += ["", f"# {cat} ({len(es)})"] + [e["term"] for e in es]
-    rv = sorted((e for e in found.values() if e.get("review") and e["cat"] != ORGWORD_CAT), key=lambda e: e["term"].lower())
-    if rv:
-        lines += ["", f"# possible interface words, NOT active ({len(rv)}): every word is a field label on 2+ frames, or "
-                  "an organisation the recordings show as a field label or fixed interface text. Remove the '#? ' of "
-                  "any line that is a real name or ID; keep a recorded label as shown via clone/carry_over_allow.txt."] + [f"#? {e['term']}" for e in rv]
-    (priv / "pd_draft.txt").write_text("\n".join(lines) + "\n")
-    (priv / "pd_draft.json").write_text(json.dumps(
+    (priv / RECORD_TERMS).write_text(json.dumps(
         {e["term"]: {"category": e["cat"], "frames": len(e["frames"]), "first_frame": e["frames"][0],
                      "review": bool(e.get("review"))}
          for e in found.values()}, indent=1) + "\n")
 
 
-class Masker:
-    """Replaces personal data in a line: every listed term, name token and identifier-shaped value is put through the
-    surrogate maps when one knows it, else becomes <PD>."""
+class Values:
+    """Where a line holds record values: every harvested term, name token and value-shaped span (IDs, dates, phones,
+    emails, ...) outside the fictional ranges, except inside a recorded label phrase that holds a name's word ("Home
+    Phone"). Nothing is replaced in any output: spans() decides a line's ui/data kind, and key() (each span as VALUE)
+    is the comparison form the screen signature reads when SEG_KEY is "rv"."""
 
-    def __init__(self, terms: list[str], tokens: set[str], mappings: list[dict], protect=frozenset()):
-        import carry_over as co
+    def __init__(self, terms: list[str], tokens: set[str], protect=frozenset()):
+        import words as co
         self.co = co
         alts = sorted({t for t in terms if len(t) >= 3} | {t for t in tokens if len(t) >= 2}, key=len, reverse=True)
         self.rx = re.compile(rf"(?<![A-Za-z0-9])(?:{'|'.join(map(re.escape, alts))})(?![A-Za-z0-9])", re.I) \
             if alts else None
-        self.mappings = mappings
-        self.protect = protect  # interface label phrases holding a name's word ("Home Phone"): never masked
-        self.memo: dict[str, str] = {}
+        self.protect = protect  # interface label phrases holding a name's word ("Home Phone"): never a value
+        self.memo: dict[str, list] = {}
 
-    def _rep(self, val: str) -> str:
-        if self.mappings:
-            from surrogates import apply_text
-            for mp in self.mappings:
-                new, n = apply_text(val, mp)
-                if n and new != val:
-                    return new
-        return PD
-
-    def __call__(self, line: str) -> str:
+    def spans(self, line: str) -> list[tuple[int, int]]:
         if line in self.memo:
             return self.memo[line]
         sp = [(m.start(), m.end()) for m in self.rx.finditer(line)] if self.rx else []
         sp += [(a, b) for k, key, a, b in self.co.spans(line) if not self.co.fictional(k, key)]
         if sp and self.protect:
-            from surrogates import protected_spans
+            from words import protected_spans
             keep = protected_spans(line, self.protect)
             sp = [(a, b) for a, b in sp if not any(x <= a and b <= y for x, y in keep)]
         merged: list[list[int]] = []
@@ -717,16 +690,25 @@ class Masker:
                 merged[-1][1] = max(merged[-1][1], b)
             else:
                 merged.append([a, b])
-        out, pos = [], 0
-        for a, b in merged:
-            out += [line[pos:a], self._rep(line[a:b])]
-            pos = b
-        self.memo[line] = "".join(out + [line[pos:]])
+        self.memo[line] = [(a, b) for a, b in merged]
         return self.memo[line]
 
+    def key(self, line: str) -> str:
+        out, pos = [], 0
+        for a, b in self.spans(line):
+            out += [line[pos:a], VALUE]
+            pos = b
+        return "".join(out + [line[pos:]])
 
-def ui_words(masked: str) -> set[str]:
-    return {w for w in re.findall(r"[^\W\d_]{3,}", masked.replace(PD, " ").lower()) if w not in MONTHS}
+
+def seg_key(values: "Values", line: str) -> str:
+    """The form of a line the screen signature reads (SEG_KEY): as recorded, or Values.key."""
+    return values.key(line) if SEG_KEY == "rv" else line
+
+
+def ui_words(key: str) -> set[str]:
+    """Interface words of a line's signature form (seg_key): 3+ letters, no value token, digit or month."""
+    return {w for w in re.findall(r"[^\W\d_]{3,}", key.replace(VALUE, " ").lower()) if w not in MONTHS}
 
 
 # ---------------------------------------------------------------- 5. screens
@@ -948,7 +930,7 @@ def key_frames(ids: list[str], sig: dict[str, frozenset], core: frozenset, words
 
 
 def write_packets(root: Path, clone: Path, screens: list[dict], frames: list[dict], dup: dict[str, str],
-                  where: dict[str, str], words: dict[str, list], sig: dict[str, frozenset], mask: Masker) -> None:
+                  where: dict[str, str], words: dict[str, list], sig: dict[str, frozenset], values: Values) -> None:
     by_id = {f["id"]: f for f in frames}
     pk = clone / "private" / "packets"
     if pk.exists():
@@ -983,12 +965,11 @@ def write_packets(root: Path, clone: Path, screens: list[dict], frames: list[dic
         checklist, seen = [], set()
         for fid, _, sid in kfs:
             for text, box in lines_of(words.get(fid, [])):
-                m = mask(text)
-                k = " ".join(m.lower().split())
+                k = " ".join(text.lower().split())  # the line as recorded: two rows' values stay two lines
                 if k and k not in seen:
                     seen.add(k)
-                    kind = "data" if PD in m or re.search(r"\d", m) or m != text else "ui"
-                    checklist.append({"text": m, "box": box, "frame": fid, "kind": kind, "state": sid})
+                    kind = "data" if values.spans(text) or re.search(r"\d", text) else "ui"
+                    checklist.append({"text": text, "box": box, "frame": fid, "kind": kind, "state": sid})
         spans = spans_of(s["visits"])
         packet = {"id": s["id"], "frames": len(all_ids), "kept_frames": len(kept), "visits": len(s["visits"]),
                   "seen_in": spans,
@@ -1001,90 +982,33 @@ def write_packets(root: Path, clone: Path, screens: list[dict], frames: list[dic
         d.mkdir()
         (d / "packet.json").write_text(json.dumps(packet, indent=1) + "\n")
         (d / "checklist.txt").write_text(
-            f"# screen {s['id']}: on-screen text of its key frames, reading order; personal data is a surrogate or "
-            f"{PD}\n" + "".join(f"[{c['box'][0]},{c['box'][1]}] {c['text']}\n" for c in checklist))
+            f"# screen {s['id']}: on-screen text of its key frames, reading order, as recorded\n" + "".join(f"[{c['box'][0]},{c['box'][1]}] {c['text']}\n" for c in checklist))
         index["screens"].append({"id": s["id"], "frames": len(all_ids), "visits": len(s["visits"]),
                                  "states": len(states), "key_frames": [kpath(f) for f, _, _ in kfs], "seen_in": spans})
     (pk / "index.json").write_text(json.dumps(index, indent=1) + "\n")
 
 
-# ---------------------------------------------------------------- surrogate map of the draft
-DRAFT_MAP = "surrogates-pd_draft_surrogates.json"
-CAT_FIELD = {"ids": "account", "phones and faxes": "phone", "emails": "email", "ssn": "ssn", "addresses": "address",
-             "zips": "zip", "organisations": "organization", "vendors and products": "organization"}
-
-
-def surrogate_map(root: Path, found: dict[str, dict]) -> bool:
-    """surrogates.py map over the draft's names, IDs, phones, emails, addresses, ZIPs, organisations and dates
-    -> clone/private/surrogates-pd_draft_surrogates.json, so packets carry surrogates. The draft ties no date to a
-    person, so its dates form one record: one shift for all of them (intervals hold), and the map's `dates` table
-    holds every recorded date and its shifted form (when dates were left out, the table was empty and no seed DOB
-    could pass the origin check). Needs clone/config.json (the map's clock); False when it is missing or the map fails
-    (packets then mask <PD>)."""
-    if not (root / "clone" / "config.json").exists():
-        return False
-    from surrogates import dates_in  # noqa: PLC0415 - only dates the map can read and shift
-    recs, dates = [], []
-    for e in found.values():
-        t, c = e["term"], e["cat"]
-        if e.get("label_org"):  # an interface label, not an organisation (drop_interface_names)
-            continue
-        if c in CATS[:3] and " " in t:
-            recs.append({"name": t})
-        elif c in CAT_FIELD:
-            recs.append({CAT_FIELD[c]: t})
-        elif c == "dates" and dates_in(t):
-            dates.append(t)
-    if dates:
-        recs.append({"dates": {f"d{i}": t for i, t in enumerate(dates, 1)}})
-    priv = root / "clone" / "private"
-    (priv / "pd_draft_records.json").write_text(json.dumps(recs, indent=0) + "\n")
+def values_for(root: Path) -> Values:
+    """The Values the packets were made with, rebuilt from prep's record_terms.json: every term (an organisation word
+    only in data files, so not here) and the name tokens of the harvested names. The brief's step transcripts use
+    it, so they split lines exactly as the packets do."""
     try:
-        r = subprocess.run([sys.executable, str(SKILLS / "build-environment" / "scripts" / "surrogates.py"), "map",
-                            "clone/private/pd_draft_records.json", "clone/private/pd_draft_surrogates.json"],
-                           cwd=root, capture_output=True, text=True, timeout=300)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return r.returncode == 0 and (priv / DRAFT_MAP).exists()
-
-
-def masker_for(root: Path) -> Masker:
-    """The Masker the packets were made with, rebuilt from prep's outputs: every draft term (pd_draft.json) and
-    confirmed term, the name tokens of the drafted names, and the surrogate maps (a coordinator's before the draft's).
-    The brief's step transcripts mask with it, so they hold exactly what the packets hold."""
-    priv = root / "clone" / "private"
-    try:
-        draft = json.loads((priv / "pd_draft.json").read_text())
+        found = json.loads((root / "clone" / "private" / RECORD_TERMS).read_text())
     except (OSError, ValueError):
-        draft = {}
-    # an organisation word is matched in data files only (it is often an everyday word the interface shows too)
-    terms = [t for t, e in draft.items() if not (isinstance(e, dict) and e.get("category") == ORGWORD_CAT)] + \
-        existing_terms(root)
-    import carry_over as co
-    tokens = {w for t, e in draft.items() if isinstance(e, dict) and e.get("category") in CATS[:3]
+        found = {}
+    found = found if isinstance(found, dict) else {}
+    terms = [t for t, e in found.items() if not (isinstance(e, dict) and e.get("category") == ORGWORD_CAT)]
+    import words as co
+    tokens = {w for t, e in found.items() if isinstance(e, dict) and e.get("category") in CATS[:3]
               for w in re.findall(r"[^\W\d_]+", t.lower())} - co.FIELD_LABELS  # "Phone" of a misread name stays
-    mappings = []
-    for mp in sorted(priv.glob("surrogates-*.json"), key=lambda p: (p.name == DRAFT_MAP, p.name)):
-        with contextlib.suppress(OSError, ValueError):
-            mappings.append(json.loads(mp.read_text()))
     protect = frozenset()
-    with contextlib.suppress(Exception):  # labels like "Home Phone" stay legible in the packets and the brief
-        from surrogates import recorded_label_phrases
+    with contextlib.suppress(Exception):  # labels like "Home Phone" read as interface text in packets and the brief
+        from words import recorded_label_phrases
         protect = recorded_label_phrases(root, tokens, terms)
-    return Masker(terms, tokens, mappings, protect)
+    return Values(terms, tokens, protect)
 
 
 # ---------------------------------------------------------------- main
-def existing_terms(root: Path) -> list[str]:
-    """The confirmed personal-data file's terms (config personal_data_file), to mask in packets too."""
-    try:
-        cfg = json.loads((root / "clone" / "config.json").read_text())
-        p = root / cfg["personal_data_file"]
-        return [s.strip() for s in p.read_text().splitlines() if s.strip() and not s.strip().startswith("#")]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-
-
 def run(a) -> str:
     t0 = time.monotonic()
     clone = Path(a.clone).resolve() if a.clone else None
@@ -1122,22 +1046,19 @@ def run(a) -> str:
         raise PrepError("no OCR engine: needs Apple Vision (pyobjc-framework-Vision) or the tesseract binary")
     words = ocr_frames(frames, dup, jobs, engine)
     texts = {fid: "\n".join(t for t, _ in lines_of(ws)) for fid, ws in words.items()}
-    found = pd_terms(texts, words)
-    write_draft(clone, found, len(frames), len(words))
-
-    draft_map = surrogate_map(root, found)
-    mask = masker_for(root)  # from the draft just written: the brief rebuilds the same one
-    sig = {fid: frozenset(w for t in texts[fid].splitlines() for w in ui_words(mask(t))) for fid in words}
+    found = harvest_terms(texts, words)
+    write_record_terms(clone, found)
+    values = values_for(root)  # from the cache just written: the brief rebuilds the same one
+    sig = {fid: frozenset(w for t in texts[fid].splitlines() for w in ui_words(seg_key(values, t))) for fid in words}
     skip = {f["id"] for f in frames if transient(sig[dup.get(f["id"], f["id"])], texts[dup.get(f["id"], f["id"])])}
     screens, where = group(frames, dup, sig, skip)
-    write_packets(root, clone, screens, frames, dup, where, words, sig, mask)
+    write_packets(root, clone, screens, frames, dup, where, words, sig, values)
     line = (f"PREP: {len(frames)} frames, {len(words)} kept, {len(screens)} screens "
             f"({sum(len(s['states']) for s in screens)} states, {len(skip)} blank or loading frames in none), "
-            f"{len(found)} PD terms"
-            f"{' (surrogate map made)' if draft_map else ''}, "
-            f"{time.monotonic() - t0:.1f}s -> clone/private/packets/ (draft clone/private/pd_draft.txt)")
+            f"{len(found)} record terms, "
+            f"{time.monotonic() - t0:.1f}s -> clone/private/packets/")
     try:
-        ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "clone/private/pd_draft.txt"],
+        ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "clone/private/packets/index.json"],
                                  capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.SubprocessError):
         ignored = False

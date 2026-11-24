@@ -431,7 +431,7 @@ def _all_done(c, gates="GREEN"):
     (r / "clone" / "evidence" / "validate.txt").write_text(f"VALID\nEXIT 0 HEAD {head} DIRTY 0\n")
     sha = git(r, "rev-parse", "--short=7", "HEAD")
     (r / "clone" / "evidence" / f"gates-{sha}.txt").write_text(
-        f"check_env: GREEN\nprivacy_gate: {gates}\nRESULT: {gates} head {sha}\n")
+        f"check_env: GREEN\nship: {gates}\nRESULT: {gates} head {sha}\n")
 
 
 def test_done_with_the_three_gates_green_and_no_quick_check_is_accepted(mk):

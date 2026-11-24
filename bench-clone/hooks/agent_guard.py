@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PreToolUse hook (matchers Agent|Task and Workflow): no builder or bench-clone workflow starts without a clone to
-work in and the personal-data git hooks installed there.
+work in and the secrets git hooks installed there.
 
 Builders work in the clone's one shared checkout (no worktrees) and commit their owned files with commit_units.sh,
 which needs that clone's git repo and refuses to commit without the hooks. Workflow agents fire no Agent/Task
@@ -11,7 +11,7 @@ Blocked (exit 2, the fix on stderr):
     clone/config.json) at or above the session's cwd or CLAUDE_PROJECT_DIR (the start folder): such agents would work in the
     outer workspace instead;
   - a builder spawn, or any Workflow, with a clone in reach whose `git_hooks.py check` is not GREEN (without the hooks
-    a leaked name goes straight into history).
+    a committed secret goes straight into history).
 Every other agent type passes, and so does a Workflow with no clone in reach that does not name bench-clone (the
 plugin is installed user-wide). A `git_hooks.py check` that outlives CHECK_TIMEOUT (well under the 30 s hook
 timeout, past which Claude Code lets the spawn through) is a block. Fails open on its own other errors.
@@ -26,10 +26,10 @@ from pathlib import Path
 
 NO_CLONE = ("{what} works and commits in the clone, and there is no clone/config.json at or above {where}. "
             "Finish intake first (git repo, clone/config.json, first commit), or `cd` into the clone's folder.")
-NO_HOOKS = ("{what} commits in {root}, whose personal-data git hooks are not installed as git_hooks.py writes them "
+NO_HOOKS = ("{what} commits in {root}, whose secrets git hooks are not installed as git_hooks.py writes them "
             "({result}). Run `python3 {script} install` there first.")
 NO_ANSWER = ("{what} commits in {root}, and `git_hooks.py check` there gave no answer in {secs:g} s, so the "
-             "personal-data hooks are unproven. Run `python3 {script} check` there and fix what hangs.")
+             "secrets hooks are unproven. Run `python3 {script} check` there and fix what hangs.")
 GIT_HOOKS = Path(__file__).resolve().parents[1] / "skills" / "verify-benchmark" / "scripts" / "git_hooks.py"
 CHECK_TIMEOUT = 20.0  # seconds; hooks.json gives this hook 30, and a hook killed at its timeout does not block
 
@@ -126,7 +126,7 @@ def main() -> int:
             kind = str(ti.get("subagent_type") or ti.get("agent_type") or "")
             # a builder, verifier or critic spawned in the foreground blocks the lead for its whole run; in a solo
             # build they run in the background
-            if (kind.startswith("bench-clone") and kind.rsplit(":", 1)[-1] in ("builder", "verifier", "critic", "phi-reviewer", "task-builder", "task-critic")
+            if (kind.startswith("bench-clone") and kind.rsplit(":", 1)[-1] in ("builder", "verifier", "critic", "task-builder", "task-critic")
                     and ti.get("run_in_background") not in (True, "true", "True") and _solo_here(data)
                     and _refuse_fg(data, "run_in_background" in ti)):
                 print(f"bench-clone guard: blocked {kind} in the foreground. In this solo build every builder, verifier "

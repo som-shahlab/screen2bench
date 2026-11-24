@@ -8,7 +8,7 @@ description: Write the benchmark tasks for a bench-clone environment the way a h
 A task tests two things at once: can the agent operate this app through a recorded workflow, and can it reason about
 the case the way a skilled specialist would. Write it the way a hard benchmark does: a short goal, a hidden
 walkthrough, and an outcome that follows from facts the agent has to find. Never copy the wording of the request that
-asked for the clone, and never copy a recording's personal data into a goal, a record or a note.
+asked for the clone.
 
 ## The task standard (the same text the task guide, the task-builder and the task-critic carry)
 Task standard: a task is the recorded work, left for the agent to decide, with every effect it saves checked and

@@ -270,16 +270,6 @@ def test_tasks_md_says_briefs_quote_goldens_drafted_at_intake():
     assert "the screen briefs quote them" in text
 
 
-def test_shell_stop_seed_files_skip_the_leads_notes(tmp_path):
-    sys.path.insert(0, str(PLUGIN / "hooks"))
-    import subagent_stop
-    (tmp_path / "seed_notes.md").write_text("notes\n")
-    (tmp_path / "make_seed.py").write_text("x = 1\n")
-    (tmp_path / "server.py").write_text("")
-    got = {f.name for f in subagent_stop.seed_files(tmp_path)}
-    assert "make_seed.py" in got and "seed_notes.md" not in got, got
-
-
 @pytest.mark.parametrize("body,want", [("{not json", "data/seed.json is not valid JSON"),
                                        ('{"items": [], "today": {"x": 1}}', "which the server sets itself")])
 def test_template_seed_errors_name_the_file_and_refuse_reserved_keys(tmp_path, body, want):
@@ -330,22 +320,12 @@ def test_template_overwrites_a_scalar_reserved_key(tmp_path):
     assert st["today"] == "2026-01-01" and st["seed"] == 0
 
 
-@pytest.mark.parametrize("fname", ["seed.tsv", "seed.sql", "seed_rows.txt", "Seed.JSON"])
-def test_shell_stop_seed_files_cover_more_suffixes_in_any_case(tmp_path, fname):
-    sys.path.insert(0, str(PLUGIN / "hooks"))
-    import subagent_stop
-    (tmp_path / fname).write_text("x\n")
-    (tmp_path / "server.py").write_text("")
-    assert fname in {f.name for f in subagent_stop.seed_files(tmp_path)}
-
-
-def test_first_fanout_brief_quotes_the_golden_drafts_without_values_or_personal_terms(tmp_path):
+# round 6 (review_cl_0511, rc_hints, rev-s3d): each fails on 39f1947 unless marked a pin
+def test_first_fanout_brief_quotes_the_golden_drafts_without_values(tmp_path):
     import fanout
     types = _packets(tmp_path, {"s001": ["Worklist", "Open request", "Roe, Jan"], "s002": ["Decision", "Note", "Submit"]},
                      [])
-    (tmp_path / "clone" / "config.json").write_text(json.dumps({"base_url": "http://127.0.0.1:1",
-                                                                "personal_data_file": "terms.txt"}))
-    (tmp_path / "terms.txt").write_text("Roe\n")
+    (tmp_path / "clone" / "config.json").write_text(json.dumps({"base_url": "http://127.0.0.1:1"}))
     drafts = tmp_path / "clone" / "private" / "drafts"
     drafts.mkdir(parents=True)
     (drafts / "wf-roe-visit.json").write_text(json.dumps({
@@ -357,12 +337,10 @@ def test_first_fanout_brief_quotes_the_golden_drafts_without_values_or_personal_
             {"click": "Submit"}]}))
     routes = {"s001": "/", "s002": "/pa"}
     body = _section(fanout.brief(tmp_path, "u-pa", ["T1"], types, {}, routes, 9101, False))
-    for line in ('- fill "Note" (draft wf-***-visit step 3)', '- choose in "Decision" (draft wf-***-visit step 4)',
-                 '- click "Submit" (draft wf-***-visit step 5)'):
+    for line in ('- fill "Note" (draft wf-roe-visit step 3)', '- choose in "Decision" (draft wf-roe-visit step 4)',
+                 '- click "Submit" (draft wf-roe-visit step 5)'):
         assert line in body, body
-    assert "Deny" not in body and "roe" not in body.lower(), body
-    first = fanout.brief(tmp_path, "u-list", ["T0"], types, {}, routes, 9100, False)
-    assert "## Golden steps" not in first or "Roe" not in _section(first), _section(first)   # a personal term: dropped
+    assert "Deny" not in body, body   # the recorded option stays out: the brief names the control only
 
 
 def test_brief_never_tells_save_to_the_other_screen_when_the_walk_position_is_known(tmp_path):

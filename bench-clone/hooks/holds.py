@@ -149,7 +149,7 @@ def bump(root: Path, key: str) -> int:
     return update(root, key, lambda v: (v if isinstance(v, int) else 0) + 1)
 
 
-REVIEW_AGENTS = ("critic", "verifier", "phi-reviewer", "task-critic")
+REVIEW_AGENTS = ("critic", "verifier", "task-critic")
 
 
 def note_agent(root: Path, kind: str) -> None:
@@ -502,7 +502,7 @@ def finish_text(m: float, b: float, root: Path | None = None) -> str:
             "reach walk of the final app tree; keep closing out while they run; "
             + "2 the hard "
             f"gates GREEN, in the foreground with the Bash timeout at 600000: python3 {_S}/gates.py . (the server "
-            "starts and resets, no recorded personal data or brand ships); fix only what it reds; 2b the task check "
+            "starts and resets, no local-only file, pasted frame or secret ships); fix only what it reds; 2b the task check "
             f"GREEN on HEAD: python3 {_V}/check_tasks.py (each created task its whole recorded workflow, "
             "every value a task types or picks shown in its goal or on a screen before the step); fix what it reds in the "
             "task, a wrong run that passes first (V4 wrong input, V4c wrong record or twin control, V5 missing step: add "
@@ -511,7 +511,7 @@ def finish_text(m: float, b: float, root: Path | None = None) -> str:
             "run's last minutes (the refusal names the spend and minute where it lifts) DONE waits for that check to "
             "be GREEN, so spend the close-out fixing the tasks; 3 write "
             "`State: DONE` as a line of its own in STATUS.md, then `Complete: no` with the types still open (name the open "
-            "privacy or brand item there) on the next line "
+            "gates item there) on the next line "
             "if Done does not hold, and the rest under Open questions. Here State: DONE records that the build is closed "
             "out (committed, the two hard gates GREEN, nothing more this run), not that Done holds; the Complete line "
             "keeps the record true. Why: a build with no State: DONE line when time runs out ships as unfinished, "

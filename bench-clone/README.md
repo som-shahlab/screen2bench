@@ -38,9 +38,9 @@ Start Claude Code **inside the folder that will hold the clone**. The hooks and 
 /bench-clone:clone-from-videos ~/recordings/*.mp4
 ```
 
-The skill reads its settings from the request (port or create tasks, the budget, whether real people appear in the
-videos), decides what the request leaves open, and lists each assumption under *Open questions* in `STATUS.md`. It
-then runs `quick_prepare.py`, which does the recording processing (intake, frames, surrogates, the template and the
+The skill reads its settings from the request (port or create tasks, the budget, and for healthcare recordings, whether an
+agreement covers a model reading them), decides what the request leaves open, and lists each assumption under *Open questions* in `STATUS.md`. It
+then runs `quick_prepare.py`, which does the recording processing (intake, frames, the template and the
 brief), and leads the build, delegating to its agents: environment reconstruction and task generation (started
 while the critics review the screens), then the close-out. A clone that fits one context (up to about 40 screens)
 follows the single-session playbook (`scripts/stage.py` prints its stage). A larger clone runs through the `build`
@@ -63,7 +63,6 @@ schedules an hourly check-in. Episodes are a separate step: `/bench-clone:verify
 | `task-critic` | Adversarial review of a task set it did not write, run in the clone the way a tested agent would; never edits the tasks |
 | `verifier` | Checks work it did not build: runs the verify scripts, compares a screen with its recording, tries to disprove a claim |
 | `auditor` | Labels one agent episode with step-level proof (screenshot, the model's own words, click replay) |
-| `phi-reviewer` | A blind review of what a release ships (the export, its history, the running clone; never the recordings) for identifiers the scripts cannot see. A single-session build runs it once the fidelity review closes; any other build should run it before a first public release |
 
 The hooks act only inside a clone project (a folder with `clone/config.json`). Elsewhere they do nothing, apart from
 `session_context.py` noting the build's start time (in a per-user cache) for a folder that holds recordings but no
@@ -74,13 +73,13 @@ clone is at or above the working or start folder. Such agents therefore never wo
 | Hook | Does |
 |---|---|
 | `guard.py` (before Bash, Monitor, ScheduleWakeup and CronCreate) | Blocks pattern kills, deletions, `git add -A`, AI attribution and foreground waits (long `sleep`, polling loops); those run in the background instead. Helper agents get git default-deny: only `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `grep` and `blame` pass, also behind `env`, `command`, `nice` or `timeout`; any git inside `sh -c`, `bash -c`, `eval`, `xargs` or an interpreter's string is refused. Helpers share one checkout and commit only through `commit_units.sh` |
-| `agent_guard.py` (before Agent, Task and Workflow) | Blocks a builder spawn or a bench-clone workflow when there is no clone at or above the working or start folder, or when the clone's personal-data git hooks are not installed |
+| `agent_guard.py` (before Agent, Task and Workflow) | Blocks a builder spawn or a bench-clone workflow when there is no clone at or above the working or start folder, or when the clone's secrets git hooks are not installed |
 | `read_guard.py` (before Read, Grep and Bash) | Refuses reading the plugin's own `.py`, `.js`, `.mjs` and `.sh` source; run the script instead (most print their usage with `--help`). Reference `.md` files stay readable |
 | `look_guard.py` (before Write, Edit, MultiEdit and NotebookEdit) | Keeps recorded frames and tiles out of `app/`, holds the first app write for the survey (the timeline and type sheets, one full-size frame per workflow type; a bounded hold), and holds the lead's own app writes until the shell unit commits |
 | `post_tool.py` (after a tool call, or its failure) | Logs what the build has looked at in `clone/.hooks/looked.json`, shows the scoreboard after an app commit, and brings the tasks guide in early; never refuses |
 | `pre_compact.py` (before compaction) | Tells the compaction what the build must still know afterwards: files written, checks run, the work list |
 | `session_context.py` (session start, resume, `/clear`, after compaction) | Re-shows the skill's playbook and NOW.md's state, status and next items; a single-session build also gets its work list, current stage, layout notes and screen ledger |
-| `stop_nudge.py` (end of turn) | In a single-session build: holds a stop while the scoreboard lists open gaps or no `State: DONE` line is written (a bounded number of times per commit), holds DONE while a brand name or a RED privacy gate would ship, and gives the close-out once. In other clones: if NOW.md still lists next items that are not waiting on a background job, asks once whether one can be done now; the second stop goes through |
+| `stop_nudge.py` (end of turn) | In a single-session build: holds a stop while the scoreboard lists open gaps or no `State: DONE` line is written (a bounded number of times per commit), holds DONE while the server, environment or ship gate is RED or missing on the current commit, and gives the close-out once. In other clones: if NOW.md still lists next items that are not waiting on a background job, asks once whether one can be done now; the second stop goes through |
 | `subagent_stop.py` (end of a subagent's turn) | Holds a fan-out build or task unit that stops with its work unfinished while the run has room, a bounded number of times per unit |
 
 `build_hold.py`, `guides.py`, `holds.py`, `opening.py` and `worklist.py` are modules shared by the hooks. `guides.py`
@@ -89,9 +88,9 @@ holds the task standard, which `write-tasks`, both task agents and the stage-3 r
 ## Requirements
 
 Python 3.11+ and `ffmpeg` on PATH (on Linux also `/usr/share/dict/words`, for example the `wamerican` package). The
-workflow tests need Node.js and skip without it. The personal-data scans need an OCR engine, Apple Vision (through
-`pyobjc-framework-Vision`, on macOS) or the `tesseract` binary, and report RED without one; PDF scanning also needs
-poppler's `pdftotext` and `pdftoppm`. From a checkout of the repository, run
+workflow tests need Node.js and skip without it. Recording processing and the text and fidelity checks need an OCR
+engine, Apple Vision (through `pyobjc-framework-Vision`, on macOS) or the `tesseract` binary, and stop with an error
+without one. From a checkout of the repository, run
 `pip install -r requirements-dev.txt && playwright install chromium`. Episodes need an OpenAI-compatible endpoint
 (OpenRouter by default, `OPENROUTER_API_KEY`).
 

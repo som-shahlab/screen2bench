@@ -116,33 +116,3 @@ def test_p2_3_a_live_holder_is_waited_on_past_480_s(tmp_path, monkeypatch, capsy
         os.environ.pop("BENCH_FULL_CHECK_LOCKED", None)
         a.kill()
         a.wait()
-
-
-from test_049_m3 import claims_dir  # noqa: E402
-from test_commit_units import cu, proj as cu_proj  # noqa: E402,F401
-from test_fanout import proj  # noqa: E402,F401
-
-
-def test_p2_4_a_live_task_unit_does_not_delay_the_privacy_unit(proj, capsys):
-    c = claims_dir(proj)
-    (c / "task-orders-1").write_text(f"{int(time.time())}\nclone/tasks/orders-1.json\n")
-    assert fanout.main([str(proj), "--privacy"]) == 0, capsys.readouterr().out
-    assert "--claim privacy" in capsys.readouterr().out
-    (proj / "clone" / "private" / "fanout" / "privacy.md").unlink()
-    (c / "fix-g1").write_text(f"{int(time.time())}\napp/screens/g1.js\n")   # a unit with app files still delays it
-    assert fanout.main([str(proj), "--privacy"]) == 2
-    out = capsys.readouterr().out
-    assert "--privacy refused: fix-g1 still hold(s)" in out and "task-orders-1" not in out, out
-
-
-def test_p2_4_a_task_units_later_commit_on_privacy_paths_is_left_out(cu_proj, capsys):
-    p = cu_proj
-    c = claims_dir(p)
-    (c / "task-orders-1").write_text(f"{int(time.time())}\nclone/tasks/orders-1.json\n")
-    assert fanout.main([str(p), "--privacy"]) == 0
-    claim = next(ln for ln in capsys.readouterr().out.splitlines() if "--claim privacy" in ln)
-    r = subprocess.run(claim, shell=True, cwd=p, capture_output=True, text=True, timeout=120)
-    assert r.stdout.strip().endswith("CLAIMED privacy 4 paths"), r.stdout + r.stderr
-    (p / "app" / "screens" / "g1.js").write_text("export const g1 = 2;\n")
-    r = cu(p, "task-orders-1", "app/screens/g1.js")
-    assert "left out 1 file(s) unit privacy is still building" in r.stdout, r.stdout

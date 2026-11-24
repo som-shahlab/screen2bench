@@ -100,8 +100,8 @@ def test_shell_brief_carries_the_moved_stage1_text_and_the_seed_rules(proj, caps
     skill = (SKILL / "SKILL.md").read_text()
     assert "you do not write the first shell, the seed or the screens" in skill and "write app code" not in skill
     assert "the shared items are yours as before" in skill
-    # the lead's 0.50.0 privacy and seed rules travel with the shell work
-    assert "neutral wordmark" in b and "never the recorded product or vendor name or logo" in b
+    # the lead's 0.50.0 logo and seed rules travel with the shell work (c22: the logo is the recorded mark's text)
+    assert "The header's logo is the recorded header and product mark text" in b and "neutral wordmark" not in b
     assert "Never copy a recorded image into app/." in b
     assert "One screen shown for two records in two states is two seeded records, each reachable from its list." in b
     # a bounded wall time and an early commit (each commit renews the claim)
@@ -169,27 +169,16 @@ def shell_commit(r, seed):
     git(r, "commit", "-q", "-m", "unit:build-shell")
 
 
-def test_shell_stop_hold_runs_seed_check_and_privacy_scans_on_its_commit(proj):
-    cfg = json.loads((proj / "clone" / "config.json").read_text())
-    cfg.update(personal_data_file="clone/private/pd.txt", real_people=True)
-    (proj / "clone" / "config.json").write_text(json.dumps(cfg))
-    (proj / "clone" / "private" / "pd.txt").write_text("Quillborne Zarathex\n")
-    v = proj / "clone" / "frames" / "v1"   # the recording's OCR: a fax number carry_over must keep out
-    ocr = {f"v1_t{t}000": "Fax 650-555-2231 Open" for t in range(1, N + 1)}
-    (v / "index.json").write_text(json.dumps([{"frame": f, "t": float(i)} for i, f in enumerate(ocr)]))
-    (v / "ocr.json").write_text(json.dumps(ocr))
-    rows = [{"id": f"R{k}", "name": "Quillborne Zarathex" if k == 1 else f"Row {k}", "fax": "650-555-2231",
+def test_shell_stop_hold_runs_seed_check_on_its_commit(proj):
+    rows = [{"id": f"R{k}", "name": f"Row {k}", "fax": "650-555-2231",
              "notes": [] if k == 1 else [{"text": "n"}]} for k in range(1, 5)]
     shell_commit(proj, {"records": rows})
     tp = transcript(proj, "build-shell")
     out = stop(proj, tp)
     assert out and out["decision"] == "block"
     why = out["reason"]
-    assert "seed_check:" in why and "deid_scan:" in why and "carry_over:" in why and "hold 1 of 3" in why
-    assert "Quillborne" not in why and "555-2231" not in why   # a hold names places and classes, never the value
-    for r in rows:
-        r["fax"] = "555-0100"
-    rows[0].update(name="Row 1", notes=[{"text": "n"}])
+    assert "seed_check:" in why and "hold 1 of 3" in why
+    rows[0].update(notes=[{"text": "n"}])
     shell_commit(proj, {"records": rows})
     assert stop(proj, tp) is None
     assert holds.get(proj, "shell_unit")["ends"] == ["green"]
@@ -293,19 +282,7 @@ def test_a_leftover_checking_is_a_failure_never_done(proj, capsys):
     assert "failed 2 times" in out and "--claim build-g1" in out
 
 
-def test_a_file_named_like_an_option_is_scanned_not_read_as_a_flag(proj):
-    privacy_project(proj)
-    shell_commit(proj, {"records": [{"id": f"R{k}", "notes": [{"text": "n"}]} for k in range(1, 5)]})
-    (proj / "--secret-selftest").write_text("Quillborne Zarathex\n")   # relative, deid_scan would run its selftest
-    git(proj, "add", "--", "--secret-selftest")
-    git(proj, "commit", "-q", "-m", "unit:build-shell")
-    out = stop(proj, transcript(proj, "build-shell"))
-    assert out and out["decision"] == "block"
-    assert "deid_scan:" in out["reason"] and "Quillborne" not in out["reason"]
-    assert "carry_over: exit 2" not in out["reason"]   # no argument error either
-
-
-# ---------------------------------------------------------------- loop bounds and the shell-to-screens gate
+# ---------------------------------------------------------------- loop bounds and the shell-to-screens gate (review U4)
 import time  # noqa: E402
 
 
@@ -453,18 +430,7 @@ def test_a_hold_with_no_stop_after_it_lapses_as_one_failure(proj, capsys):
     assert "holding" not in holds.get(proj, "shell_unit")
 
 
-def test_the_shell_hold_names_the_pool_remedy_for_invented_dates(proj):
-    # an invented-date pool line holds the shell unit; its remedy is a pool (seed_check.POOL_MAX
-    # per field, unlike task records' dates), the same as the lead's seed hold, not "filling the records"
-    import seed_check
-    rows = [dict(r, dob=f"19{50 + k}-0{k}-1{k}") for k, r in enumerate(GREEN_SEED["records"], 1)]
-    shell_commit(proj, {"records": rows})
-    out = stop(proj, transcript(proj, "build-shell"))
-    assert out and "WARN seed" in out["reason"] and "invented" in out["reason"]
-    assert f"pool of at most {seed_check.POOL_MAX} dates per field" in out["reason"]
-    assert "unlike every task record's date, never by filling records" in out["reason"]
-
-
+# ---------------------------------------------------------------- integfix review P2-1, M4, P3
 def test_a_cut_off_recheck_after_a_hold_never_reads_running_and_counts_once(proj, monkeypatch):
     # hold, a new commit, then the stop's re-check is cut off right after its "checking" write (the 20 s hook
     # timeout, or a crash): the unit has ended, so it never reads as running, and it counts as ONE failure

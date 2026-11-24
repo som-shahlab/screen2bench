@@ -1,5 +1,5 @@
-"""prep.py on a tiny synthetic recording: frames de-duplicated, screens grouped, a planted name in the personal-data
-draft and masked (or surrogated) in every packet."""
+"""prep.py on a tiny synthetic recording: frames de-duplicated, screens grouped, a planted name in the record-term
+cache and verbatim in every packet."""
 from __future__ import annotations
 
 import json
@@ -110,55 +110,22 @@ def test_screens_grouped_across_a_revisit(ran):
         assert (root / p).is_file() and p.startswith("clone/frames/")
 
 
-def test_name_in_draft_and_masked_in_packets(ran):
+def test_name_in_record_terms_and_verbatim_in_packets(ran):
     root, _ = ran
-    draft = (root / "clone" / "private" / "pd_draft.txt").read_text()
-    terms = [ln.strip().lower() for ln in draft.splitlines() if ln.strip() and not ln.startswith("#")]
+    terms = {k.lower() for k in json.loads((root / "clone" / "private" / "record_terms.json").read_text())}
     assert "quillbrook" in terms and "rebecca quillbrook" in terms and MRN in terms
-    from deid_scan import Terms  # the draft is a valid terms file: it catches the name as shipped text would hold it
-    assert Terms(root / "clone" / "private" / "pd_draft.txt").hits("Rebecca Quillbrook")
+    priv = root / "clone" / "private"
+    assert not list(priv.glob("pd_draft*")) and not list(priv.glob("*surrogate*"))  # no draft, no map
     packets = _packets(root)
-    blob = "\n".join(packets.values()).lower()
-    assert "quillbrook" not in blob and "rebecca" not in blob and MRN not in blob and "08/23/1962" not in blob
+    blob = "\n".join(packets.values())
+    assert "quillbrook" in blob.lower() and MRN in blob  # the values as recorded
+    assert "<PD>" not in blob and "<RV>" not in blob
     s1 = json.loads(packets["clone/private/packets/s001/packet.json"])
-    texts = [c["text"] for c in s1["checklist"]]
-    assert any("<PD>" in t and t.lower().startswith("patient") for t in texts), texts
-    assert any("Referral Worklist" in t for t in texts) and any(c["kind"] == "ui" for c in s1["checklist"])
+    pat = [c for c in s1["checklist"] if c["text"].lower().startswith("patient")]
+    assert pat and all(c["kind"] == "data" and "quillbrook" in c["text"].lower() for c in pat), pat
+    assert any("Referral Worklist" in c["text"] for c in s1["checklist"]) and any(c["kind"] == "ui" for c in s1["checklist"])
     assert s1["colours"] and s1["colours"][0]["hex"] == "#ffffff"
     assert s1["layout"]["bands"][0]["box"][1] == 0 and s1["layout"]["bands"][0]["colour"] != "mixed"
-
-
-def test_surrogate_map_replaces_instead_of_masking(project):
-    root = project
-    mp = root / "clone" / "private" / "surrogates-seed.json"
-    mp.parent.mkdir(parents=True, exist_ok=True)  # under xdist this test can run before the one that made it
-    mp.write_text(json.dumps({"maps": {"name": {"quillbrook": "harper", "rebecca": "susan"}}}))
-    try:
-        _prep(root)
-        s1 = json.loads((root / "clone" / "private" / "packets" / "s001" / "packet.json").read_text())
-        line = next(c["text"] for c in s1["checklist"] if c["text"].lower().startswith("patient"))
-        assert "HARPER" in line.upper() and "quillbrook" not in line.lower(), line
-    finally:
-        mp.unlink()
-
-
-def test_draft_surrogate_map_when_config_exists(project):
-    root = project
-    cfg = root / "clone" / "config.json"
-    cfg.write_text(json.dumps({"base_url": "http://127.0.0.1:9", "clock": "2026-02-02T09:00:00Z"}))
-    try:
-        out = _prep(root)
-        assert "surrogate map made" in out
-        mp = json.loads((root / "clone" / "private" / "surrogates-pd_draft_surrogates.json").read_text())
-        assert "quillbrook" in mp["maps"]["name"]
-        s1 = json.loads((root / "clone" / "private" / "packets" / "s001" / "packet.json").read_text())
-        line = next(c["text"] for c in s1["checklist"] if c["text"].lower().startswith("patient"))
-        surname = mp["maps"]["name"]["quillbrook"]
-        assert surname.lower() in line.lower() and "quillbrook" not in line.lower(), line
-    finally:
-        cfg.unlink()
-        for p in (root / "clone" / "private").glob("*surrogates*"):
-            p.unlink()
 
 
 def test_draft_drops_field_labels_picked_up_as_names_and_keeps_names():
@@ -183,7 +150,7 @@ def test_draft_drops_field_labels_picked_up_as_names_and_keeps_names():
         "Quorvex Partners"}  # an organisation with an organisation-type word, or a non-label word, stays mapped
     assert {e["term"] for e in out.values() if e.get("review")} == {
         "Preferred Language", "Language", "Reference", "Auth Reference", "Preferred Reference"}
-    # a label-shaped organisation (labels under a Payer heading) is left out of the surrogate map
+    # a label-shaped organisation (labels under a Payer heading) is marked as a label
     assert {e["term"] for e in out.values() if e.get("label_org")} == {"Preferred Reference"}
 
 
@@ -203,7 +170,7 @@ def test_draft_lists_payers_and_providers_from_table_columns_and_labels_not_the_
                     ["Phone: Not on File", 10, 160, 150, 176], ["Ilsabet Varnokov", 12, 190, 140, 206]]}
     texts = {fid: "\n".join(t for t, _ in prep.lines_of(w)) for fid, w in words.items()}
     texts["f3"] = "Reviewed Coverage: Brontavia Care Plan\nProvider: Delphine Ostravik\nStatus: Pending"
-    active = {e["term"] for e in prep.pd_terms(texts, words).values() if not e.get("review")}
+    active = {e["term"] for e in prep.harvest_terms(texts, words).values() if not e.get("review")}
     assert {"Quorvex Health Partners", "Zentrava Mutual", "Brontavia Care Plan"} <= active
     assert {"Ilsabet Varnokov", "Delphine Ostravik"} <= active
     assert not {"Pending", "Ophthalmology - Retina", "Medication Name", "Phone: Not on File", "Status"} & active
@@ -212,7 +179,7 @@ def test_draft_lists_payers_and_providers_from_table_columns_and_labels_not_the_
                      ["Quimby Partners", 400, 260, 510, 276], ["Chart Summary", 10, 200, 100, 216],
                      ["Wellness Reminders", 10, 230, 130, 246], ["Outside Records", 10, 260, 120, 276]]}
     ptexts = {fid: "\n".join(t for t, _ in prep.lines_of(w)) for fid, w in picker.items()}
-    pact = {e["term"] for e in prep.pd_terms(ptexts, picker).values() if not e.get("review")}
+    pact = {e["term"] for e in prep.harvest_terms(ptexts, picker).values() if not e.get("review")}
     assert {"Yolvane Health Alliance", "Trestwick Care Plan", "Quimby Partners"} <= pact
     assert not {"Chart Summary", "Wellness Reminders", "Outside Records"} & pact
 
@@ -226,7 +193,7 @@ def test_draft_lists_no_person_from_a_provider_label_holding_interface_words():
     lines = ["Referring Provider: Same As PCP", "Ordering Provider: System Interface",
              "Referring Provider: Delphine Ostravik", "Ordering Provider: Mary Brown"]
     texts = {f"v/{c}{i}": ln for i, ln in enumerate(lines) for c in "fg"}  # each on two frames
-    active = {e["term"] for e in prep.pd_terms(texts, None).values() if not e.get("review")}
+    active = {e["term"] for e in prep.harvest_terms(texts, None).values() if not e.get("review")}
     assert not {"Same Pcp", "Pcp", "Same As Pcp", "System Interface", "Interface"} & active, active
     assert {"Delphine Ostravik", "Mary Brown"} <= active, active
 
@@ -277,21 +244,22 @@ def test_two_tab_chart_is_two_screens_a_scrolled_list_one_and_blank_or_loading_f
 
 
 def test_a_patients_name_in_a_title_bar_stays_a_name_not_a_vendor(tmp_path):
-    """A patient's name in a title bar seen on 3+ frames ("App - First Last - TRAINING") stays a name: pd_terms does
-    not re-file it as a vendor, so its first name stays among the masker's name tokens and a lone first name elsewhere
-    is replaced. Names win."""
+    """A patient's name in a title bar seen on 3+ frames ("App - First Last - TRAINING") stays a name: harvest_terms does
+    not re-file it as a vendor, so its first name stays among the value classifier's name tokens and a lone first name
+    elsewhere reads as a record value. Names win."""
     prep = _prep_module("prep_title_name")
     texts = {f"v/f{i}": f"Zentrova - Ada Quill - TRAINING\nPatient: Ada Quill\nVisit {i}" for i in range(3)}
-    found = prep.pd_terms(texts, None)
+    found = prep.harvest_terms(texts, None)
     assert found["ada quill"]["cat"] in prep.CATS[:3], found["ada quill"]
     clone = tmp_path / "clone"
-    prep.write_draft(clone, found, 3, 3)
-    assert "Ada" not in prep.masker_for(tmp_path)("Called Ada back at noon")
+    prep.write_record_terms(clone, found)
+    line = "Called Ada back at noon"
+    assert any(line[a:b] == "Ada" for a, b in prep.values_for(tmp_path).spans(line))
 
 
 def test_tab_strip_words_are_not_vendors_but_a_coined_or_branded_name_is():
     """A tab strip's everyday words (Medications, Problem List, Appeals) are not the software's name, so the scrub
-    never turns every "Appeals" into an organisation surrogate. A title segment needs a word no dictionary has; a brand after "Powered by" or before
+    never turns every "Appeals" into an organisation value. A title segment needs a word no dictionary has; a brand after "Powered by" or before
     a trademark sign counts as before."""
     prep = _prep_module("prep_tabs")
     if not prep_known("medications"):
@@ -306,7 +274,7 @@ def test_tab_strip_words_are_not_vendors_but_a_coined_or_branded_name_is():
 
 
 def prep_known(word: str) -> bool:
-    from deid_scan import known
+    from words import known
     return known(word)
 
 
@@ -317,11 +285,11 @@ def test_draft_never_lists_a_lone_everyday_label_or_short_word_as_a_name_but_kee
     prep = _prep_module("prep_weak")
     lines = ["Provider: Mary Baker", "Provider: Trelian Vok", "Provider: Ilsabet Varnokov"]
     texts = {f"v/{c}{i}": ln for i, ln in enumerate(lines) for c in "fg"}
-    active = {e["term"] for e in prep.pd_terms(texts, None).values() if not e.get("review")}
+    active = {e["term"] for e in prep.harvest_terms(texts, None).values() if not e.get("review")}
     assert {"Mary Baker", "Trelian Vok", "Ilsabet Varnokov", "Varnokov"} <= active, active
     # a person harvester's short or everyday-word surname stays listed; only labels drop
     assert {"Baker", "Vok"} <= active, active
-    import carry_over as co
+    import words as co
     for weak in ("Fax", "Date", "Name", "Address", "Status", "Phone", "garden", "Vok", "ab"):
         assert co.weak_term(weak), weak
     for ok in ("A7Z", "123", "Q9", "Varnokov", "Ann Baker", "Quorin Phone", "Zentrava Mutual"):
@@ -367,6 +335,6 @@ def test_a_coined_capitals_then_lower_word_in_the_top_bar_is_a_vendor_but_names_
     assert "VANtrelo" in got, got
     assert not got & {"QUIssane", "Home", "Orders", "LANtern", "Kestrova", "MORvanta", "ZARelle", "Ilsabet"}, got
     assert "VANtrelo" not in set(prep.vendor_terms(texts)), "no word boxes: no top band"
-    found = prep.pd_terms(texts, words)
+    found = prep.harvest_terms(texts, words)
     assert found["vantrelo"]["cat"] == prep.CATS[-1], found["vantrelo"]
     assert found.get("ilsabet", {}).get("cat") != prep.CATS[-1] and "morvanta" not in found

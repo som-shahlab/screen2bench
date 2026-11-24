@@ -129,46 +129,6 @@ def test_answer_keys_and_rubrics_cite_a_frame_that_shows_their_values(task, n_re
     assert task_rules.frame_citations({"id": "t", "evals": [], **task}, {}) == ([], [])  # no recordings
 
 
-@pytest.mark.parametrize("answer,n_red,n_warn", [
-    ("CLM-7302", 0, 0),                        # a surrogate claim id: its recorded form is on the frame
-    ("2026-03-02", 0, 0),                      # a shifted date: shifted back, the frame shows it (01/15/2026)
-    ("March 2, 2026", 0, 0),                   # the same date written out
-    ("The claim CLM-7302 was denied on 2026-03-02 with code CO-50.", 0, 0),   # a sentence: each value mapped back
-    ("MBR-5551", 0, 1),                        # in the task's own record, in no frame (a seed-only value): WARN
-    ("MBR-6662", 1, 0),                        # only in another record than the one the goal names: wrong record
-    ("CLM-9999", 1, 0),                        # neither in a frame nor in the data: a contradicting key stays RED
-    ("2026-03-09", 1, 0),                      # a date no frame and no record holds
-    # a surrogate joined by "_" and a shifted date
-    # inside a file name map back; a short answer with words around its value is checked on the value
-    ("Rx_Order_CLM-7302_2026-03-02.pdf", 0, 0),
-    ("Rx_Order_CLM-7302_2026-03-02.pdf (downloaded)", 0, 0),
-    ("555-0199", 0, 1),                        # another frame shows it: a WARN naming that frame
-    ("March 9, 2026", 1, 0),                   # a date written out stays one value: its year alone grounds anywhere
-])
-def test_frame_citations_map_surrogates_and_shifted_dates_back(tmp_path, answer, n_red, n_warn):
-    """The seed holds surrogates and shifted dates, the frames the recorded originals: a cited seed value maps back to
-    its frame instead of reading RED."""
-    priv = tmp_path / "clone" / "private"
-    priv.mkdir(parents=True)
-    (priv / "surrogates-records.json").write_text(json.dumps({"maps": {"id": {"4471": "CLM-7302"}},
-                                                              "dates": [[0, "dos", "01/15/2026", "2026-03-02"]]}))
-    (priv / "date_shift.json").write_text(json.dumps({"days": 30}))
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "claims.json").write_text(json.dumps([{"claim": "CLM-7302", "member": "MBR-5551"},
-                                                                {"claim": "CLM-8813", "member": "MBR-6662"}]))
-    forms, data = task_rules.recorded_forms(tmp_path), task_rules.data_text(tmp_path)
-    records = task_rules.data_records(tmp_path)
-    task = {"id": "t", "evals": [], "goal": "Look up claim CLM-7302.", "expected_answer": answer,
-            "answer_frame": "S1_t00100"}
-    red, warn = task_rules.frame_citations(task, FRAMES, forms, data, records)
-    if answer.startswith("MBR"):  # no record determinable (a goal naming none): a seed value is a WARN, never RED
-        nr, nw = task_rules.frame_citations({**task, "goal": "Look up the claim."}, FRAMES, forms, data, records)
-        assert (len(nr), len(nw)) == (0, 1), (nr, nw)
-    assert (len(red), len(warn)) == (n_red, n_warn), (red, warn)
-    hint = "frame(s) S1_t00300 show it: cite one of them" if answer == "555-0199" else "no frame shows it"
-    assert all(hint in r for r in red + warn if "does not show" in r), (red, warn)
-
-
 # ------------------------------------------------------------------ 4. record entry
 def _frames(tmp_path, words):
     d = tmp_path / "clone" / "frames" / "S1"

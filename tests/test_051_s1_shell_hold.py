@@ -154,7 +154,7 @@ def test_the_survey_card_lists_the_sheets_and_leaves_the_frames_to_the_units(roo
 
 
 # ---------------------------------------------------------------- C4: long scripts in the foreground
-DEID = "cd {root} && python3 /p/bench-clone/skills/verify-benchmark/scripts/deid_scan.py ."
+CHECK_ENV = "cd {root} && python3 /p/bench-clone/skills/verify-benchmark/scripts/check_env.py ."
 
 
 @pytest.fixture
@@ -163,7 +163,7 @@ def long_env(env):
 
 
 @pytest.mark.parametrize("cmd,ti", [
-    (DEID, {}),
+    (CHECK_ENV, {}),                                                   # the smoke's call: no timeout, 10-min default
     ("python3 /p/scripts/check_tasks.py .", {}),
     ("python3 /p/scripts/sweep_controls.py . --base-url http://127.0.0.1:9", {}),
     ("python3 /p/scripts/gates.py .", {"timeout": 600000}),
@@ -175,15 +175,15 @@ def test_a_long_script_in_the_foreground_is_refused(root, long_env, cmd, ti):
 
 
 @pytest.mark.parametrize("cmd,ti,agent", [
-    (DEID, {"run_in_background": True}, None),
-    (DEID, {"timeout": 120000}, None),
-    (DEID, {}, "a1"),                                             # a unit waits on its own check
-    ("python3 /p/scripts/deid_scan.py --help", {}, None),
+    (CHECK_ENV, {"run_in_background": True}, None),
+    (CHECK_ENV, {"timeout": 120000}, None),
+    (CHECK_ENV, {}, "a1"),                                             # a unit waits on its own check
+    ("python3 /p/scripts/check_env.py --help", {}, None),
     ("python3 /p/scripts/check_tasks.py . --short --task t1", {}, None),
     ("python3 /p/scripts/check_tasks.py . --task t1 2>&1 | tail -20", {}, None),   # redirections and a path (s3 r4)
     ("python3 /p/scripts/check_tasks.py . --task t1 > log", {}, None),
     ("python3 /p/scripts/check_tasks.py --task=t1 .", {}, None),
-    ("grep -n deid_scan.py STATUS.md", {}, None),
+    ("grep -n check_env.py STATUS.md", {}, None),
 ])
 def test_quick_modes_background_and_units_pass(root, long_env, cmd, ti, agent):
     code, err = bash(root, long_env, cmd.format(root=root), agent=agent, **ti)
@@ -199,14 +199,14 @@ def test_a_monitor_shaped_call_streaming_a_long_script_passes(root, long_env):
 
 
 @pytest.mark.parametrize("cmd", ["until curl -sf http://127.0.0.1:9/; do sleep 1; done; python3 /p/scripts/check_tasks.py .",
-                                 "curl -sf http://127.0.0.1:9/ && python3 /p/scripts/deid_scan.py ."])
+                                 "curl -sf http://127.0.0.1:9/ && python3 /p/scripts/check_env.py ."])
 def test_a_health_poll_in_front_of_a_long_script_does_not_open_the_foreground(root, long_env, cmd):
     """A Bash call with no timeout under a long session default is judged by that default, whatever precedes it."""
     code, err = bash(root, long_env, cmd)
     assert code == 2 and "run_in_background and wait" in err, err
 
 
-@pytest.mark.parametrize("cmd", ["python3 /p/scripts/deid_scan.py .", "python3 /p/scripts/gates.py .",
+@pytest.mark.parametrize("cmd", ["python3 /p/scripts/check_env.py .", "python3 /p/scripts/gates.py .",
                                  "python3 /p/scripts/check_tasks.py ."])
 def test_past_the_finish_clock_every_long_script_runs_in_the_foreground(root, monkeypatch, cmd):
     import guard
@@ -218,14 +218,14 @@ def test_past_the_finish_clock_every_long_script_runs_in_the_foreground(root, mo
 
 
 @pytest.mark.parametrize("cmd,hit", [("git commit -qm gates .", False), ("echo -m check_env", False),
-                                     ("python3 -m gates .", True), ("python3 -u -m deid_scan .", True)])
+                                     ("python3 -m gates .", True), ("python3 -u -m check_env .", True)])
 def test_the_dash_m_form_needs_a_python_interpreter(cmd, hit):
     import guard
     assert bool(guard.LONG_SCRIPT.search(cmd)) is hit
 
 
 def test_with_the_2_minute_default_a_call_with_no_timeout_passes(root, env):
-    assert "run_in_background and wait" not in bash(root, env, DEID.format(root=root))[1]
+    assert "run_in_background and wait" not in bash(root, env, CHECK_ENV.format(root=root))[1]
 
 
 # ---------------------------------------------------------------- no wakeup after DONE

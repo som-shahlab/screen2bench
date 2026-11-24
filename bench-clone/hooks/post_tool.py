@@ -9,7 +9,6 @@ build: it delivers context, it never refuses (guides.py and holds.py have the wh
                 else (subagents did the looking) after the first main-thread write under app/;
       timeline  at the first main-thread write under app/, a note naming the recordings' unread timeline sheets
                 (clone/frames/<recording>/sheet_*.jpg), if any;
-      privacy   at the first main-thread write under app/: invented seed data and the served-page gate;
       tasks     once work-list item 2a is done, or the screen fan-out has started, or after the first write under tasks/ or clone/tasks/, or by
                 TASKS_FRAC of a stated budget (information only: it nudges the tasks early, never refuses or stops);
       finish    once work-list items 1-3 are done;
@@ -90,8 +89,6 @@ def guide_texts(root: Path, data: dict) -> list[str]:
         out += [n for n in [guides.timeline_note(root)] if n]  # information only: the write went through
     if not guides.shown(root, "fidelity") and app and guides.once(root, "fidelity"):
         out.append(guides.FIDELITY)   # subagents did the looking: the main thread gets it at its first app write
-    if app and not guides.shown(root, "privacy") and guides.once(root, "privacy"):
-        out.append(guides.PRIVACY)    # before the first seed record is written with a recorded value in it
     if guides.shown(root, "tasks"):
         # the task standard again at the first write of each task file (the guide came once and fades from view;
         # the one who writes a task is the one who needs it then)
@@ -361,33 +358,6 @@ def check_block(root: Path, data: dict) -> str:
 RED_TASK = re.compile(r"(?m)^RED (\S+) \S+: ")
 
 
-COMMIT = re.compile(r"\bgit\b[^;&|]*\bcommit\b|commit_units\.sh")
-
-
-def fast_privacy_line(root: Path, data: dict) -> str:
-    """Once per build, on the main thread's first commit that leaves seed or data files tracked (the shell and seed
-    commit), before the finish clock: run the files-only privacy check now. Why: the full gate first runs at the gates,
-    so a personal-data or brand hit in the seed showed near the end of a build (minute 105 of 120) when the files-only
-    check takes seconds."""
-    if data.get("tool_name") != "Bash" or data.get("agent_id"):
-        return ""
-    if not COMMIT.search(str((data.get("tool_input") or {}).get("command") or "")):
-        return ""
-    import holds
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import build_hold
-    if holds.count(root, "fast_privacy_said") or holds.past_finish(root, data.get("transcript_path") or ""):
-        return ""
-    tracked = build_hold._git(root, "ls-files").splitlines()
-    if not any(build_hold.DATA_FILE.search(f) and not f.startswith("clone/") for f in tracked):
-        return ""
-    holds.bump(root, "fast_privacy_said")
-    gate = Path(__file__).resolve().parents[1] / "skills" / "verify-benchmark" / "scripts" / "privacy_gate.sh"
-    return (f"bench-clone: seed data is committed: run `bash {gate} . --fast` now in the background (files and git "
-            "history only, no server, a few minutes) and fix what it names before building on top of it; the served-page "
-            "scan stays at the gates (gates.py).")
-
-
 def repair_line(root: Path, data: dict) -> str:
     """Once per RED task check log, on the main thread's next Bash call after it lands: name `fanout.py --repair` and
     its tasks (one app fault the tasks share named first, fixed once). Why: the lead repairing tasks itself cost 5x a
@@ -541,7 +511,7 @@ def main() -> int:
                 print(f"bench-clone post_tool stop row (ignored): {type(e).__name__}: {e}", file=sys.stderr)
         texts = guide_texts(root, data)
         sizes = {"guides": sum(len(t) for t in texts)}
-        for f in (repair_line, done_write_line, fast_privacy_line, task_workflow_line):
+        for f in (repair_line, done_write_line, task_workflow_line):
             try:
                 if line := f(root, data):
                     texts.append(line)

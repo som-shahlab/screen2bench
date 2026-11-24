@@ -417,8 +417,8 @@ def similarity(recording: Path, clone: Path, text: float | None = None) -> dict:
 def score_screens(root: Path, items: list[tuple[str, str]], shots: dict, frames: dict | None = None) -> dict[str, dict]:
     """Per screen: rendered text coverage and elements (stub: why it is one, else None) and its look score (None
     without a recorded key frame). `frames` (sid -> frame) overrides the first key frame (--pair: the best one)."""
-    from text_coverage import private_terms, rendered, wanted  # noqa: PLC0415
-    want, out = wanted(root / "clone" / "private" / "packets", private_terms(root)), {}
+    from text_coverage import record_terms, rendered, wanted  # noqa: PLC0415
+    want, out = wanted(root / "clone" / "private" / "packets", record_terms(root)), {}
     frames = {**key_frames(root), **(frames or {})}
     for sid, route in items:
         shot = shots.get(sid)

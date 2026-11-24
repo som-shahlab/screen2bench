@@ -8,7 +8,7 @@ score must reach SHELL_MIN. The score is compare_sheet.similarity's layout and c
 (the content of the first screen is what stage 1 is still writing): the top SHELL_TOP of the height across the full
 width, and the left SHELL_LEFT of the width below it, their mean.
 
-A recorded frame pasted into app/ as an image would max the score and ship recorded personal data: any raster image
+A recorded frame pasted into app/ as an image would max the score without rebuilding the screen: any raster image
 under app/ whose difference hash is within PASTE_BITS of a recorded frame, tile or sheet fails the gate.
 
 SHELL_MIN is fixed by rule: 0.75 x the lowest score of the ORIGINAL apps (the recorded app itself, rendered at `/`,

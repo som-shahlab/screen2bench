@@ -40,5 +40,5 @@ once at the end of the stage, in the background (Bash run_in_background) while y
 after a commit that changed what its REDs measure; between runs, fix with --fast. A RED that does not move after
 three fixes changes method (references/screen-loop.md).
 
-Everything from stage 1 still holds: fidelity to the frames, privacy. This stage must not make
+Everything from stage 1 still holds: fidelity to the frames. This stage must not make
 any check worse than stage 1 left it; if it does, fix it or `stage.py --revert`.

@@ -17,12 +17,7 @@ that list carries:
   WARN  the field is empty on every record: fine when no recorded screen lists it, an empty page when one does.
   WARN  rows whose every section is empty (stub records), anywhere in the list: each opens empty tabs.
 "_empty_ok" lifts a field on EMPTY_OK_FIRST of the first rows at most.
-  WARN  more than POOL_WARN distinct invented dates in one birth- or death-date field (a key whose words hold dob/dod,
-        or birth/death/deceased plus date/day; one field = one key path, array rows and id-keyed records pooled), anywhere
-        in the state: filler rows reuse a pool of POOL_MAX per field; each fresh invented date is
-        one more chance to equal a real person's, which no scan can see. Dates on the surrogate side of
-        clone/private/surrogates-*.json (the recorded people's) are not counted (needs --project or --evidence).
-Open items (first-row fields, stub rows, an invented-date pool over the limit) go to --evidence, which the scoreboard
+Open items (first-row fields, stub rows) go to --evidence, which the scoreboard
 and the DONE hold read.
 Prints `RED seed ...` / `WARN seed ...` lines, then `RESULT: GREEN|RED`. Exit 0 on GREEN.
 """
@@ -40,8 +35,6 @@ MIN_RECORDS = 3
 EMPTY_OK_STUB = 2  # rows a list may leave with every section empty when "_empty_ok" says the recording shows it
 EMPTY_OK_FIRST = 1  # "_empty_ok" lifts a field on one of the first rows at most
 STUB_SHOW = 10
-POOL_MAX = 2    # invented dates per birth/death-date key that filler rows reuse (formats.md, data/seed.json)
-POOL_WARN = 3   # distinct invented dates above which the pool WARN fires
 
 # "first 3" is the first rows as the list screen shows them, which can differ from state order (a worklist
 # array, a server-side sort, empty records on top of the screen).
@@ -192,7 +185,7 @@ def check(state, tokens: list[str] | None = None, opened: list | None = None,
                     warn.append(f"WARN seed {path}.{f} is empty on every record (0/{n}) and the recordings' brief "
                                 f"names {f}: the screen that lists it renders empty for every record. Fill it on every "
                                 "record from the recorded rows (the same kinds of rows, labels and statuses; names, ids "
-                                "and dates from the surrogate map)")
+                                "and dates copied from the recorded records)")
                     continue
                 warn.append(f"WARN seed {path}.{f} is empty on every record (0/{n}): fine if no recorded screen lists "
                             f"{f}; a screen that does renders empty for every record")
@@ -213,8 +206,8 @@ def check(state, tokens: list[str] | None = None, opened: list | None = None,
                            f"{min(FIRST, n)} "
                            f"{where} (filled on {filled}/{n}): agents open the first rows, and a "
                            f"tab listing {f} is an empty page there. Fill it from the {f} rows the recorded records "
-                           f"carry, from whichever recorded record has them, even if only one does (the same kinds of rows, labels and statuses; names, ids and dates from the "
-                           f"surrogate map), never with labels no recording shows (an invented document is "
+                           f"carry, from whichever recorded record has them, even if only one does (the same kinds of rows, labels and statuses; names, ids and dates copied from the "
+                           f"recorded records), never with labels no recording shows (an invented document is "
                            f"wrong data); \"_empty_ok\": [\"{f}\"] only where a recording shows {f} empty or a task "
                            f"needs it empty, on {EMPTY_OK_FIRST} of the first rows at most")
         # a blank text field (a banner's demographic or provider value) on a first row while the full records fill
@@ -246,7 +239,7 @@ def check(state, tokens: list[str] | None = None, opened: list | None = None,
                 opened.append({"list": path, "field": "text:" + ",".join(blank[:8]), "rows": [i + 1]})
             warn.append(f"WARN seed {path}: row {i + 1} of the first {min(FIRST, n)} {where} leaves {len(blank)} text "
                         f"field(s) blank that other records fill ({', '.join(blank[:8])}): a header or banner shows "
-                        "them empty. Fill them with surrogate values like the recorded records'; a field a task needs blank on this "
+                        "them empty. Fill them with values copied from the recorded records; a field a task needs blank on this "
                         "row goes in its _empty_ok list")
         # a field filled on every record (an address, a tag list) cannot tell a stub, so stubs are judged
         # over the sections some rows leave empty; "_empty_ok" lifts a stub row
@@ -268,84 +261,8 @@ def check(state, tokens: list[str] | None = None, opened: list | None = None,
                         f"section is empty (rows {', '.join(map(str, stubs[:STUB_SHOW]))}"
                         f"{' ...' if len(stubs) > STUB_SHOW else ''}): fill every row's record from the recorded ones "
                         "with one function (the same kinds of rows, labels and statuses the recording shows; names, "
-                        "ids and dates from the surrogate map), so no row opens an empty tab the recording shows filled")
+                        "ids and dates copied from the recorded records), so no row opens an empty tab the recording shows filled")
     return red, warn
-
-
-def day(v) -> str | None:
-    """A date string as YYYY-MM-DD (ISO, with or without a time; MM/DD/YYYY or MM-DD-YYYY), else None."""
-    v = str(v).strip()
-    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T ])", v)
-    if m:
-        y, mo, d = m.groups()
-    else:
-        m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$", v)
-        if not m:
-            return None
-        mo, d, y = m.groups()
-    return f"{int(y):04d}-{int(mo):02d}-{int(d):02d}"
-
-
-def surrogate_days(root: Path | None) -> set[str]:
-    """The surrogate side of every clone/private/surrogates-*.json, as days: the dates the recorded people carry."""
-    out: set[str] = set()
-    priv = root / "clone" / "private" if root else None
-    for mp in sorted(priv.glob("surrogates-*.json")) if priv and priv.is_dir() else []:
-        try:
-            m = json.loads(mp.read_text())
-        except (OSError, ValueError):
-            continue
-        if not isinstance(m, dict):
-            continue
-        vals = [x[3] for x in m.get("dates") or [] if isinstance(x, list) and len(x) > 3]
-        for d in (m.get("maps") or {}).values() if isinstance(m.get("maps"), dict) else []:
-            vals += list(d.values()) if isinstance(d, dict) else []
-        out |= {x for x in map(day, vals) if x}
-    return out
-
-
-def date_kind(key: str) -> str | None:
-    """"birth" or "death" for a birth- or death-date key, else None: its words (split at _ - space and camelCase)
-    include dob or dod, or a birth/death/deceased word plus a date or day word (date_of_birth, patientBirthDate,
-    birthdate, deceased_date); birth_place and update_date are not."""
-    ws = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", str(key))]
-    bd = [w for w in ws if w.startswith(("birth", "death", "deceased"))]
-    if not ({"dob", "dod"} & set(ws) or (bd and any("date" in w or "day" in w for w in ws))):
-        return None
-    return "death" if "dod" in ws or any(w.startswith(("death", "deceased")) for w in bd) else "birth"
-
-
-def date_pool(state, keep: set[str] | frozenset = frozenset()) -> tuple[list[str], list[dict]]:
-    """(WARN lines, open items) for each birth/death-date field holding more than POOL_WARN distinct dates that are not
-    on the surrogate side (keep): filler rows invent identifiers from a small pool. A field is the key's path, with a
-    list's rows as [] and a map of records by id as {} (record_lists' notation), so every row of one list shares a
-    field while the patient's and the guarantor's dob are two."""
-    seen: dict[str, set[str]] = {}
-    kinds: dict[str, str] = {}
-
-    def walk(o, path):
-        if isinstance(o, dict):
-            items = [(str(k), v) for k, v in o.items() if not str(k).startswith("_")]
-            vals = [v for _, v in items]
-            rec_map = len(vals) >= MIN_RECORDS and all(isinstance(v, dict) for v in vals) and same_kind(vals)
-            for k, v in items:
-                sub = f"{path}{{}}" if rec_map else (f"{path}.{k}" if path else k)
-                if isinstance(v, str) and (kd := date_kind(k)) and (d := day(v)) and d not in keep:
-                    seen.setdefault(sub, set()).add(d)
-                    kinds[sub] = kd
-                walk(v, sub)
-        elif isinstance(o, list):
-            for x in o:
-                walk(x, f"{path}[]")
-    walk(state, "")
-    warn, items = [], []
-    for f, ds in sorted(seen.items()):
-        if len(ds) > POOL_WARN:
-            line = (f"WARN seed {f}: {len(ds)} distinct invented {kinds[f]} dates: reuse a pool of <= {POOL_MAX} (filler "
-                    "rows draw them from a small pool; recorded people keep their surrogate dates)")
-            warn.append(line)
-            items.append({"list": "*", "field": f, "rows": [], "invented_dates": len(ds), "detail": line})
-    return warn, items
 
 
 def empty(v) -> bool:
@@ -386,55 +303,6 @@ def golden_ids(root: Path) -> list[str]:
         except (OSError, ValueError, AttributeError):
             continue
         out += [json.dumps(st) for st in steps if isinstance(st, dict)]
-    return out
-
-
-def _idlike(x) -> bool:
-    """A record id, not a word: 3+ characters with a digit, '-' or '_' (a collection key such as "patients" is a word
-    a typed note can contain)."""
-    return isinstance(x, str) and len(x) >= 3 and bool(re.search(r"[\d_-]", x))
-
-
-def task_days(state, root: Path | None) -> set[str]:
-    """Birth/death days of the records a task works on: records whose id a golden path names (golden_ids) and the
-    records they link to by id. A build adds such a record when no recorded row leads to the outcome a task needs; it is a
-    task record, not filler, so its dates stay out of the filler pool (as recorded people's surrogate dates do)."""
-    if root is None:
-        return set()
-    text = " ".join(golden_ids(root))
-    if not text:
-        return set()
-    recs: dict[str, dict] = {}
-
-    def walk(o):
-        if isinstance(o, dict):
-            i = o.get("id")
-            if _idlike(i):
-                recs.setdefault(i, o)
-            for k, v in o.items():
-                if isinstance(v, dict) and _idlike(k) and "id" not in v:
-                    recs.setdefault(k, v)
-                walk(v)
-        elif isinstance(o, list):
-            for x in o:
-                walk(x)
-    walk(state)
-    named = {i for i in recs if re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", text)}
-    linked = {v for i in named for v in recs[i].values() if isinstance(v, str) and v in recs}
-    out: set[str] = set()
-
-    def days(o):
-        if isinstance(o, dict):
-            for k, v in o.items():
-                if isinstance(v, str) and date_kind(str(k)) and (d := day(v)):
-                    out.add(d)
-                elif isinstance(v, (dict, list)):
-                    days(v)
-        elif isinstance(o, list):
-            for x in o:
-                days(x)
-    for i in named | linked:
-        days(recs[i])
     return out
 
 
@@ -498,10 +366,6 @@ def main(argv=None) -> int:
             except OSError:
                 pass
     red, warn = check(state, tokens, opened, brief)
-    pw, pool_items = date_pool(state, set(surrogate_days(a.project or a.evidence))
-                                 | task_days(state, a.project or a.evidence))
-    warn += pw
-    opened += pool_items
     if a.evidence:
         write_evidence(a.evidence, opened, ordered=tokens is not None)
     for ln in red + warn:

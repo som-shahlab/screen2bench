@@ -1,5 +1,5 @@
 """Stop behaviour for a solo build: information at every stop,
-never a hold on the clone's progress; the privacy holds stay hard.
+never a hold on the clone's progress; the gates hold stays hard.
 
 Why: an earlier hold (no stop and no State: DONE while a recorded type was unbuilt or a workflow had no task, lifted at a
 wrap-up minute or after a stall) answered early quits with many types unbuilt, but
@@ -11,14 +11,11 @@ it ran on a clock the docs no longer have, and a refusal costs turns. So:
               in the table but never bring the reminder back;
   DONE        the first State: DONE line that leaves objective gaps open gets ONE re-prompt with those gaps (holds.json
               "done_reprompt"); after that, and whenever no objective gap is open, a DONE stands: no refusal, no reset;
-  brand       a shipped file holding a term prep drafted as the recorded software's
-              vendor or product blocks the stop (BRAND_CAP stops) and every State: DONE write before the finish clock
-              (no cap; a `#- <term>` drop never clears a vendor or product: brand_scan honours one only for a drafted
-              organisation a frame shows as a label); the per-commit scrub is commit_units.sh's;
-  privacy     every State: DONE write before the finish clock while HEAD's privacy gate log
-              (clone/evidence/privacy-<HEAD>.log, written by privacy_gate.sh, which gates.py runs) is RED or missing
-              (no cap). Past the finish clock (holds.past_finish, or the close-out given) a DONE that says
-              `Complete: no` and names the open brand or privacy item goes through (closeout_names): never a trap.
+  gates       every State: DONE write before the finish clock while no finished gates.py or full quick_check result
+              (clone/evidence/gates-<HEAD>.json or quick-<HEAD>.json) exists for exactly HEAD, or while that result has
+              a hard gate (server, check_env, ship) RED or missing (no cap). Past the finish clock (holds.past_finish, or
+              the close-out given) a DONE that says `Complete: no` and names the open gates item goes through
+              (closeout_names): never a trap.
 A stated time budget is reported on the scoreboard and never ends, shortens or changes any of this.
 Every function fails soft to "nothing to say" (an error never traps a build).
 """
@@ -664,174 +661,6 @@ def done_stop(root: Path) -> str | None:
                 "close: set State: BUILDING while you work on it, and write DONE again when the scoreboard shows "
                 "nothing you can close. A gap you cannot close goes under UNVERIFIED in STATUS.md with what you tried. "
                 + holds.GOAL)
-    except Exception:  # noqa: BLE001
-        return ""
-
-
-BRAND_CAP = 3  # Stop blocks one set of brand hits may cause (then the stop goes through: never a trap); the DONE
-# refusal has its own cap (BRANDDONE_CAP). The keep list never clears one (carry_over_allow.txt ships,
-# so a kept name would ship); nor does a `#- <term>` drop in clone/private/brands.txt: a drop is self-certified, and
-# brand_scan honours one only for a drafted organisation a frame shows as a label, never a vendor or product
-VENDOR_CAT = "vendors and products"
-NO_TEXT = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".avif", ".bmp", ".webm", ".mp4", ".pyc", ".woff",
-           ".woff2", ".ttf", ".otf", ".zip", ".gz", ".db", ".sqlite", ".pdf"}
-
-
-BRANDDONE_CAP = 3   # brand DONE refusals over the build: a misdrafted interface word never traps DONE
-UI_TERMS = ("clone", "ui_terms.txt")   # `<term> | <frame>: <where>` lines: interface text a frame shows (ships)
-
-
-def _kept_terms(root: Path, terms: set[str]) -> set[str]:
-    """terms plus every vendor or product term seen before, kept in clone/.hooks/vendor_terms.json (the hooks' own
-    folder), so a removed or emptied pd_draft.json never clears the brand hold."""
-    f = holds.hooks_dir(root) / "vendor_terms.json"
-    try:
-        old = set(json.loads(f.read_text()))
-    except (OSError, ValueError, TypeError):
-        old = set()
-    if terms - old:
-        try:
-            tmp = f.with_name(f"vendor_terms.json.{os.getpid()}.tmp")
-            tmp.write_text(json.dumps(sorted(terms | old)))
-            os.replace(tmp, f)
-        except OSError:
-            pass
-    return terms | old
-
-
-def _ui_terms(root: Path) -> set[str]:
-    try:
-        lines = Path(root, *UI_TERMS).read_text(errors="replace").splitlines()
-    except OSError:
-        return set()
-    return {ln.split("|", 1)[0].strip().casefold() for ln in lines if "|" in ln and ln.split("|", 1)[1].strip()}
-
-
-def vendor_hits(root: Path) -> list[str]:
-    """'path:line' (line 0: the path itself) of every shipped file (git ls-files -co --exclude-standard) holding, as a
-    whole word in any case, a term prep drafted as a vendor or product (clone/private/pd_draft.json, and every such
-    term seen before: _kept_terms) and not listed as interface text in clone/ui_terms.txt. A shipped product name is a
-    leak whether it lands in app code or in STATUS.md."""
-    try:
-        draft = json.loads((root / "clone" / "private" / "pd_draft.json").read_text())
-    except (OSError, ValueError):
-        draft = {}
-    found = {t.strip() for t, e in draft.items() if isinstance(e, dict) and e.get("category") == VENDOR_CAT
-             and len(t.strip()) >= 4} if isinstance(draft, dict) else set()
-    ui = _ui_terms(root)
-    terms = sorted((t for t in _kept_terms(root, found) if t.casefold() not in ui), key=len, reverse=True)
-    if not terms:
-        return []
-    rx = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(t.strip()) for t in terms) + r")(?![A-Za-z0-9])", re.I)
-    hits = []
-    for rel in _git(root, "ls-files", "-co", "--exclude-standard").splitlines()[:20000]:
-        if not rel or "node_modules/" in rel or rel.startswith((".git/", "clone/private/")) or rel == "/".join(UI_TERMS):
-            # clone/private is deid_scan's never-ship RED (git-ignore it), not a name to replace
-            continue
-        if rx.search(rel):
-            hits.append(f"{rel}:0")
-        f = root / rel
-        if f.suffix.lower() in NO_TEXT:
-            continue
-        try:
-            if not f.is_file() or f.stat().st_size > 3_000_000:
-                continue
-            text = f.read_text(errors="ignore")
-        except OSError:
-            continue
-        hits += [f"{rel}:{n}" for n, ln in enumerate(text.splitlines(), 1) if rx.search(ln)]
-    return hits
-
-
-def brand_text(root: Path, kind: str = "brand") -> str:
-    """The brand item while a shipped file names a drafted vendor or product (a drop never clears one): every DONE refusal
-    ("branddone"), and at most BRAND_CAP Stop blocks over the whole build ("brand"; a key on the hit lines or files
-    reset on every edit, and fixing one file at a time multiplied them); ''."""
-    hits = vendor_hits(root)
-    if not hits:
-        return ""
-    files = sorted({h.rsplit(":", 1)[0] for h in hits})
-    if holds.count(root, kind) >= (BRAND_CAP if kind == "brand" else BRANDDONE_CAP):
-        return ""
-    holds.bump(root, kind)
-    return (f"{len(hits)} place(s) in {len(files)} shipped file(s) hold a term prep drafted as the recorded software's "
-            f"vendor or product ({', '.join(hits[:8])}{' ...' if len(hits) > 8 else ''}; line 0 is a file's path; the "
-            "term is in clone/private/pd_draft.json under \"vendors and products\"). Commit first (the commit scrub "
-            "replaces the terms your personal-data file lists), then replace what is left with its surrogate or a role "
-            "(\"the EHR\", \"the portal\"), notes and STATUS.md included, since they ship. Neither the keep list "
-            "nor a `#- <term>` drop in clone/private/brands.txt clears a vendor or product term. Only a term a frame "
-            "shows as interface text (a button or menu label, not a company or product name) may stay: list it in "
-            "clone/ui_terms.txt as `<term> | <frame>: <where it shows>` (it ships, and the privacy reviewer checks it)")
-
-
-def brand_stop(root: Path, transcript: str = "") -> str:
-    """The Stop block for a brand hit (BRAND_CAP stops over the build), ''. stop_nudge calls it first: it comes before
-    an accepted DONE (a build that took another branch first would never see the STATUS.md hit)."""
-    try:
-        if off():
-            return ""
-        brand = brand_text(root)
-        return f"bench-clone: not finished: {brand}." if brand else ""
-    except Exception:  # noqa: BLE001
-        return ""
-
-
-# A one-word organisation the recordings show in a payer or vendor column (prep's "organisation_word": often an
-# everyday word, so never an active term) copied into seed or data files ships a recorded payer or vendor. Matched
-# whole-word, case as recorded, in data files only (an interface label holding the same word stays free), and said at
-# most ORGWORD_CAP times at a stop, never at DONE and never past the finish clock (a false hit must not trap a build).
-ORGWORD_CAT = "organisation_word"
-ORGWORD_CAP = 2
-DATA_FILE = re.compile(r"(?:^|/)(?:data|fixtures?|seeds?)/|seed", re.I)
-
-
-def orgword_hits(root: Path) -> list[str]:
-    """'path:line' of every tracked seed or data file (DATA_FILE) holding a drafted organisation word, whole word and
-    case as recorded."""
-    try:
-        draft = json.loads((root / "clone" / "private" / "pd_draft.json").read_text())
-    except (OSError, ValueError):
-        return []
-    terms = sorted({t.strip() for t, e in draft.items() if isinstance(e, dict) and e.get("category") == ORGWORD_CAT
-                    and len(t.strip()) >= 3}, key=len, reverse=True) if isinstance(draft, dict) else []
-    if not terms:
-        return []
-    rx = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(map(re.escape, terms)) + r")(?![A-Za-z0-9])")
-    hits = []
-    for rel in _git(root, "ls-files", "-co", "--exclude-standard").splitlines()[:20000]:
-        if not rel or not DATA_FILE.search(rel) or "node_modules/" in rel or rel.startswith(("clone/", ".git/")):
-            continue
-        f = root / rel
-        if f.suffix.lower() in NO_TEXT:
-            continue
-        try:
-            if not f.is_file() or f.stat().st_size > 3_000_000:
-                continue
-            text = f.read_text(errors="ignore")
-        except OSError:
-            continue
-        hits += [f"{rel}:{n}" for n, ln in enumerate(text.splitlines(), 1) if rx.search(ln)]
-    return hits
-
-
-def orgword_stop(root: Path, transcript: str = "") -> str:
-    """The Stop block while a seed or data file holds a recorded one-word organisation (ORGWORD_CAP stops over the
-    build, none past the finish clock), ''."""
-    try:
-        if off() or holds.past_finish(root, transcript) or holds.count(root, "orgword") >= ORGWORD_CAP:
-            return ""
-        hits = orgword_hits(root)
-        if not hits:
-            return ""
-        holds.bump(root, "orgword")
-        files = sorted({h.rsplit(":", 1)[0] for h in hits})
-        return (f"bench-clone: not finished: {len(hits)} place(s) in {len(files)} seed or data file(s) hold a one-word "
-                f"organisation name a recording shows in a payer or vendor column ({', '.join(hits[:8])}"
-                f"{' ...' if len(hits) > 8 else ''}; the word is in clone/private/pd_draft.json under "
-                "\"organisation_word\"). Every organisation in seed data is an invented name, even a one-word one: "
-                "replace each with a coined name (surrogates.py), commit, and go on. A word there that is no "
-                "organisation (a status, a department) can stay. This reminder comes at most "
-                f"{ORGWORD_CAP} times.")
     except Exception:  # noqa: BLE001
         return ""
 
@@ -1579,23 +1408,11 @@ def seed_text(root: Path, transcript: str = "") -> str:
     st = holds.update(root, "seeddone", step)
     if st.get("pass"):
         return ""
-    ev = scoreboard._json(root / "clone" / "evidence" / gap["file"]) or {}
-    pools = [x for x in ev.get("open") or [] if isinstance(x, dict) and x.get("invented_dates")]
-    if pools and len(pools) == gap["n"]:   # only invented-date pools are open
-        return (f"the seed check on HEAD lists {gap['n']} birth/death-date field(s) holding too many invented dates "
-                f"(clone/evidence/{gap['file']}): give filler rows a pool of at most 2 dates per field, each unlike every "
-                "task record's date, and keep recorded people's surrogate dates; each fresh invented date is another "
-                "chance to equal a real person's. Commit and run `quick_check.py . --fast`. "
-                f"This is refusal {st['n']} of {cap}")
-    if pools:
-        gap = {**gap, "n": gap["n"] - len(pools)}
     return (f"the seed check on HEAD lists {gap['n']} item(s) open (clone/evidence/{gap['file']}): list rows that open "
             "records with empty sections the recording shows filled. Fill every row's record from the recorded ones "
-            "with one function (the same kinds of rows, labels and statuses; names, ids and dates from the surrogate "
-            "map), commit, restart the server on HEAD and run `quick_check.py . --fast` (its seed step takes seconds). An agent looking "
+            "with one function (the same kinds of rows, labels and statuses; names, ids and dates copied from the "
+            "recorded records), commit, restart the server on HEAD and run `quick_check.py . --fast` (its seed step takes seconds). An agent looking "
             f"for a record opens the first rows of a list."
-            + (f" Also {len(pools)} birth/death-date field(s) hold too many invented dates: a pool of at most 2 per "
-               "field." if pools else "")
             + f" This is refusal {st['n']} of {cap}")
 
 
@@ -1680,10 +1497,6 @@ def work_text(root: Path, transcript: str = "") -> str:
         why.append("the fidelity review has not run")
     if cr.get("open"):
         why.append(f"{cr['open']} critic item(s) are open")
-    ran = holds.agents_run(root)
-    if not ran.get("phi-reviewer"):
-        why.append("no privacy reviewer has read the shipped tree (`fanout.py . --phi-review` prints its brief and "
-                   "spawn line: one bench-clone:phi-reviewer, run_in_background: true)")
 
     # a screen with code and no reach walk of this commit is unknown, not reached (a walk that never finished
     # would otherwise read as 0 unreached)
@@ -1714,38 +1527,68 @@ def work_text(root: Path, transcript: str = "") -> str:
             f"(refusal {n} of {WORK_CAP}; the close-out near the limit ends the build)")
 
 
-def privacy_text(root: Path) -> str:
-    """The privacy item while HEAD's privacy gate log (clone/evidence/privacy-<short HEAD>.log, which privacy_gate.sh
-    writes and gates.py runs) is RED or missing; ''. Names the RED checks and the fix, never a value."""
+GATE_KINDS = ("gates", "quick")   # gates.py and a full quick_check write clone/evidence/<kind>-<short HEAD>.json
+
+
+def _ship_step() -> str:
+    try:
+        import stage  # noqa: PLC0415
+        return getattr(stage, "SHIP_STEP", "ship")
+    except Exception:  # noqa: BLE001
+        return "ship"
+
+
+def gates_text(root: Path) -> str:
+    """The gates item while no gates.py or full quick_check result exists for exactly HEAD (clone/evidence/gates-<short
+    HEAD>.json or quick-<short HEAD>.json: the sha in the name is a prefix of HEAD, so a result on an ancestor never
+    covers a later commit, notes-only included), while the newest such result has not finished (no JSON beside its text,
+    or a JSON without its verdict, steps or this commit), or while it has a hard gate (server, check_env, ship) RED or
+    missing (a WARN passes: c19 never held DONE on one); ''. Names the steps and the fix."""
     head = _git(root, "rev-parse", "HEAD")
     if not head:
         return ""
-    logs = [p for p in (root / "clone" / "evidence").glob("privacy-*.log")
-            if len(p.stem) >= 15 and head.startswith(p.stem.removeprefix("privacy-"))]
-    if not logs:
-        return ("no privacy gate result on this commit: run gates.py <project> (it runs privacy_gate.sh) and fix "
-                "what it names")
-    log = max(logs, key=lambda p: p.stat().st_mtime)
-    text = log.read_text(errors="replace")
-    res = re.findall(r"(?m)^RESULT: (GREEN|RED)\b", text)
-    if res and res[-1] == "GREEN":
-        return ""
-    if not res:   # cut off before it finished (a Bash timeout killed it): not run, not a RED
-        return ("the privacy gate has not finished on this commit (clone/evidence/" + log.name + " has no RESULT line: "
+    ev = root / "clone" / "evidence"
+    found = {}
+    for k in GATE_KINDS:
+        for f in (*ev.glob(f"{k}-*.json"), *ev.glob(f"{k}-*.txt")):
+            sha = f.stem.removeprefix(f"{k}-")
+            if len(sha) >= 7 and head.startswith(sha):
+                found.setdefault(f.with_suffix(""), []).append(f)
+    if not found:
+        return ("no gates result on this commit: run gates.py <project> (or a full quick_check) and fix what it "
+                "names")
+
+    def stamp(base: Path) -> float:
+        try:
+            return max(f.stat().st_mtime for f in found[base])
+        except OSError:
+            return 0.0
+    base = max(found, key=stamp)
+    name = base.name + ".json"
+    try:
+        d = json.loads(base.with_suffix(".json").read_text())
+        steps = {k: v.get("verdict") for k, v in d["steps"].items()}
+        if not d.get("verdict") or d.get("head") != base.name.split("-", 1)[1] or d.get("fast"):
+            raise ValueError("not a finished full result of this commit")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return (f"the gates check has not finished on this commit (clone/evidence/{name} is missing or has no result: "
                 "the run was cut off, e.g. by a Bash timeout): run gates.py <project> again in the background (Bash "
                 "run_in_background) and keep working while it runs")
-    red = [c for c in re.findall(r"(?m)^(\w+): RED$", text) if c != "gate"]
-    return (f"the privacy gate is RED on this commit ({', '.join(red) or 'no result'}): fix what "
-            f"clone/evidence/{log.name} names in the file that shows it (a task file too: its value becomes the "
-            "surrogate the seed uses), commit, and run gates.py <project> again; never move a task out to clear it (the "
-            "gate reads git history, so a removal does not clear it)")
+    ship = _ship_step()
+    # the server step appears only when it is RED (a server that answered shows as check_env)
+    bad = [k for k in ("server", "check_env", ship) if steps.get(k) == "RED" or (k != "server" and k not in steps)]
+    if not bad:
+        return ""
+    said = ", ".join(f"{k} {steps.get(k) or 'not run'}" for k in bad)
+    return (f"the gates check is RED on this commit ({said}): "
+            f"fix what clone/evidence/{name} names, commit, and run gates.py <project> again; never move a task out to "
+            "clear it")
 
 
-BRAND_WORDS = ("brand", "vendor", "product")
-PRIVACY_WORDS = ("privacy", "personal data", "privacy_gate")
+GATES_WORDS = ("gates", "gates.py", "check_env", "ship", "ship_check")   # words that name the open gates item
 LATE_DONE = (" (past the finish clock a DONE goes through when the line right after it says `Complete: no` and the "
              "DONE section, Open questions included, names this open item)")
-LATE_REFUSE_CAP = 2   # late brand/privacy DONE refusals over the build: never a trap at the finish
+LATE_REFUSE_CAP = 2   # late tasks-emptied/gates DONE refusals over the build: never a trap at the finish
 
 
 def closeout_names(text: str, words: tuple[str, ...]) -> bool:
@@ -1763,8 +1606,7 @@ def closeout_names(text: str, words: tuple[str, ...]) -> bool:
 
 
 def edited_text(tool: str, ti: dict, cwd: str = "") -> str:
-    """A file's text after a Write/Edit/MultiEdit (writes_done's reading): closeout_names reads a state file's, the
-    pd_draft.json guard its own."""
+    """A file's text after a Write/Edit/MultiEdit (writes_done's reading): closeout_names reads a state file's."""
     return _after(tool, ti, cwd)[1]
 
 
@@ -1782,7 +1624,7 @@ def tasks_emptied(root: Path) -> str | None:
                               capture_output=True, text=True, timeout=10).stdout.split()
         if any(f.endswith(".json") for f in head):   # moved or removed (staged or not), not yet committed
             return ("clone/tasks holds no task, but HEAD has task files: restore them (`git checkout HEAD -- clone/tasks`) "
-                    "and fix what reds each one in place. A task is never removed to clear a privacy or any other RED "
+                    "and fix what reds each one in place. A task is never removed to clear any RED "
                     "(fix the data it shows), and the set never ends empty")
         out = subprocess.run(git + ["log", "--diff-filter=D", "--format=%h", "-1", "--", "clone/tasks/*.json"],
                              capture_output=True, text=True, timeout=10).stdout.split()
@@ -1792,12 +1634,12 @@ def tasks_emptied(root: Path) -> str | None:
         return None
     return (f"clone/tasks holds no task, but commit {out[0]} removed task files: restore them "
             f"(`git checkout {out[0]}^ -- clone/tasks`) and fix what reds each one in place. A task is never removed to "
-            "clear a privacy or any other RED (fix the data it shows), and the set never ends empty")
+            "clear any RED (fix the data it shows), and the set never ends empty")
 
 
 def done_refusal(root: Path, transcript: str = "", text: str = "") -> str | None:
-    """Why a State: DONE line may not be written yet, or None: only while a shipped file holds a drafted vendor or
-    product term (BRANDDONE_CAP), while HEAD's privacy gate log is RED or missing (no cap before the finish clock; past
+    """Why a State: DONE line may not be written yet, or None: only while clone/tasks was emptied, while no finished
+    gates result exists for exactly HEAD or it has a hard gate RED or missing (no cap before the finish clock; past
     it a DONE whose section says Complete: no and names the item goes through, and LATE_REFUSE_CAP refusals at most), while the task check is RED, stale or missing
     (TASKS_CAP), or while HEAD's seed check lists open items (SEED_CAP). Solo builds only (an interactive user says when it is done). Open screens or a stall never
     refuse it (the stop shows the scoreboard instead)."""
@@ -1806,20 +1648,16 @@ def done_refusal(root: Path, transcript: str = "", text: str = "") -> str | None
         if off() or not stop_nudge.solo(root):
             return None
         late = bool(holds.past_finish(root, transcript)) or closeout_given(root)
-        # one command restores them, so close-out included; past the finish clock the same late cap as brand/privacy
+        # one command restores them, so close-out included; past the finish clock the same late cap as the gates
         if (empty := tasks_emptied(root)) and not (late and holds.count(root, "latedone") >= LATE_REFUSE_CAP):
             holds.bump(root, "latedone") if late else None
             return _said(root, empty, f"writes State: DONE while {empty}.")
-        # no cap before the finish clock: a shipped brand or a RED/unrun privacy gate never reaches DONE; past it a DONE
-        # that says Complete: no and names the open item goes through (the run is ending: no state line is worse)
+        # no cap before the finish clock: a missing, unfinished or not-GREEN gates result never reaches DONE; past it a
+        # DONE that says Complete: no and names the open item goes through (the run is ending: no state line is worse)
         if not (late and holds.count(root, "latedone") >= LATE_REFUSE_CAP):
-            if (brand := brand_text(root, "branddone")) and not (late and closeout_names(text, BRAND_WORDS)):
+            if (gate := gates_text(root)) and not (late and closeout_names(text, GATES_WORDS)):
                 holds.bump(root, "latedone") if late else None
-                return _said(root, brand, f"writes State: DONE while {brand}{LATE_DONE if late else ''}. "
-                                          f"{holds.goal(root, transcript)}")
-            if (priv := privacy_text(root)) and not (late and closeout_names(text, PRIVACY_WORDS)):
-                holds.bump(root, "latedone") if late else None
-                return _said(root, priv, f"writes State: DONE while {priv}{LATE_DONE if late else ''}.")
+                return _said(root, gate, f"writes State: DONE while {gate}{LATE_DONE if late else ''}.")
         if closeout_given(root):   # the session is ending; a DONE with Complete: no beats no state line
             # a VALIDITY RED found after the close-out moved its tasks still moves out first, once
             moved = _park_hold(root)

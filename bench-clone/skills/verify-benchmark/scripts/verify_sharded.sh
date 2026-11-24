@@ -18,7 +18,7 @@
 #
 # Summary: <work>/verify-<sha>.txt, one line per check (each script's RESULT line) and a final
 #   RESULT: GREEN|RED — ...  GREEN = pytest passed (or no tests/), check_env, walk_golden, check_tasks, every swept
-#   route and the task-starts sweep, deid GREEN on the tree and on the history, carry_over GREEN.
+#   route and the task-starts sweep, and the ship checks never_ship and secrets GREEN on the tree and the history.
 # A route RED in the parallel pass is re-swept once, alone, on P1: under load "control not found after setup" can fire
 # on a control that is on screen. A real regression is RED both times; a route GREEN only on its retry is listed
 # as flaky with its first failure, never silently dropped.
@@ -46,9 +46,6 @@ SUM=$WORK/verify-$SHA.txt; W=$TREES/tree-$SHA
 for p in $PORTS; do lsof -tiTCP:$p -sTCP:LISTEN >/dev/null && { echo "RESULT: ERROR — port $p already has a listener: refusing"; exit 3; }; done
 [ -e "$W" ] && { mkdir -p "$TREES/.trash"; mv "$W" "$TREES/.trash/tree-$SHA-$(date +%s)"; }
 mkdir -p "$W" && git -C "$PROJ" archive "$SHA:$PREFIX" | tar -x -C "$W" || { echo "RESULT: ERROR — git archive failed"; exit 2; }
-# the personal-data terms file is gitignored (never shipped), so the archive lacks it: copy it for deid_scan
-PD=$(python3 -c "import json; print(json.load(open('$PROJ/clone/config.json')).get('personal_data_file') or '')")
-[ -n "$PD" ] && [ "$PD" != none ] && [ -f "$PROJ/$PD" ] && [ ! -e "$W/$PD" ] && { mkdir -p "$(dirname "$W/$PD")"; (umask 077; cp "$PROJ/$PD" "$W/$PD") && chmod 600 "$W/$PD"; }
 cd "$W" || exit 2
 
 OURS=""
@@ -122,14 +119,8 @@ done < "$WORK/sweepA-$SHA.out" > "$WORK/sweep-$SHA.final"
 echo "sweeps GREEN: $(grep -c 'RESULT: GREEN' "$WORK/sweep-$SHA.final") / $(echo $R | wc -w | tr -d ' ')"
 grep -v 'RESULT: GREEN' "$WORK/sweep-$SHA.final"
 [ -s "$WORK/sweep-flaky-$SHA.out" ] && cat "$WORK/sweep-flaky-$SHA.out"
-# deid over every committed file, read from the tree; several RESULT lines if xargs splits the list
-DEID=$(git -C "$PROJ" ls-tree -r --name-only "$SHA:$PREFIX" | tr '\n' '\0' | xargs -0 python3 "$HERE/deid_scan.py" 2>&1 | grep '^RESULT')
-DL=$(echo "$DEID" | grep -v 'RESULT: GREEN' | head -1); echo "deid ${DL:-$(echo "$DEID" | head -1)}"
-# what ships also includes the history: commit messages, deleted files, old paths (read from the project's repo)
-DH=$(cd "$PROJ" && python3 "$HERE/deid_scan.py" --history 2>&1 | grep '^RESULT'); echo "deid-history $DH"
-# values a recording shows that reached the shipped files, listed or not (needs the project's local frame OCR)
-CO=$(git -C "$PROJ" ls-tree -r --name-only "$SHA:$PREFIX" | tr '\n' '\0' | xargs -0 python3 "$HERE/carry_over.py" --frames-dir "$PROJ/clone/frames" 2>&1 | grep '^RESULT')
-CL=$(echo "$CO" | grep -v 'RESULT: GREEN' | head -1); echo "carry_over ${CL:-$(echo "$CO" | head -1)}"
+# what ships: no never-ship path and no secret in the tree or the history (read from the project's repo)
+for c in never_ship secrets; do echo "$c $(cd "$PROJ" && python3 "$HERE/ship_check.py" $c 2>&1 | grep '^RESULT' | tail -1)"; done
 if [ -n "$ppy" ]; then wait $ppy; echo "pytest: exit $(cat "$WORK/pytest-$SHA.rc"): $(tail -1 "$WORK/pytest-$SHA.out")"
 elif [ "$NPY" -gt 0 ]; then echo "pytest: skipped (no tests/)"; else echo "pytest: skipped (--pytest-workers 0)"; fi
 } > "$SUM" 2>&1
@@ -139,9 +130,8 @@ red=""
 grep -q '^check_env RESULT: GREEN' "$SUM" || red="$red check_env"
 grep -q '^walk RESULT: GREEN' "$SUM" || red="$red walk_golden"
 grep -q '^tasks RESULT: GREEN' "$SUM" || red="$red check_tasks"
-grep -q '^deid RESULT: GREEN' "$SUM" || red="$red deid"
-grep -q '^deid-history RESULT: GREEN' "$SUM" || red="$red deid-history"
-grep -q '^carry_over RESULT: GREEN' "$SUM" || red="$red carry_over"
+grep -q '^never_ship RESULT: GREEN' "$SUM" || red="$red never_ship"
+grep -q '^secrets RESULT: GREEN' "$SUM" || red="$red secrets"
 sw=$(sed -n 's/^sweeps GREEN: \([0-9]*\) \/ \([0-9]*\)$/\1 \2/p' "$SUM"); set -- $sw; [ -n "${1:-}" ] && [ "$1" = "${2:-}" ] || red="$red sweeps"
 grep -qE '^pytest: (exit 0:|skipped)' "$SUM" || red="$red pytest"
 if [ -n "$red" ]; then echo "RESULT: RED — $SHA:$red" >> "$SUM"; else echo "RESULT: GREEN — $SHA: all checks GREEN ($(sed -n 's/^sweeps GREEN: //p' "$SUM") routes)" >> "$SUM"; fi

@@ -22,13 +22,14 @@ def _emitted_steps() -> set:
     names |= set(re.findall(r'timed\("([a-z_]+)"', src))
     names |= set(re.findall(r'"([a-z_]+)": \("RED"', src))  # screens_step's returns
     names |= set(re.findall(r'secs\["([a-z_]+)"\]', src))
+    names |= {"ship"} if "results[stage.SHIP_STEP]" in src else set()  # the one step-name constant (stage.SHIP_STEP)
     return names
 
 
 def test_every_step_quick_check_emits_has_a_summary_order():
     """The step list is read from quick_check's source, not a constant only this test used."""
     order = _load(QC, "qc_order").ORDER
-    assert {"stub", "look", "style", "reach", "states", "walk_golden", "privacy_gate"} <= _emitted_steps()
+    assert {"stub", "look", "style", "reach", "states", "walk_golden", "ship"} <= _emitted_steps()
     assert not _emitted_steps() - set(order), sorted(_emitted_steps() - set(order))
 
 

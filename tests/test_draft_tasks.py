@@ -16,8 +16,8 @@ def steps_md(v="Flow A", kind="workflow", n_values=20):
              "3. t=5s · Record · - · a dialog or panel appeared 'Add note'"]
     k = 4
     for i in range(n_values):
-        what = (f"Field {i} got free text (9 words)" if i == 0 else
-                f"Field {i} got the option or text 'Approved'" if i == 1 else f"Field {i} got a date")
+        what = (f"Field {i} got free text (9 words) 'the patient reports blurred vision in the left eye'" if i == 0 else
+                f"Field {i} got the option or text 'Approved'" if i == 1 else f"Field {i} got a date '01/{i:02d}/2025'")
         lines.append(f"{k}. t={k * 2}s · Record · Field {i} · {what}")
         k += 1
     lines += [f"{k}. t={k * 2}s · Record · - · a dialog or panel closed",
@@ -59,10 +59,11 @@ def test_eval_stubs_rubric_option_and_wrong_record(tmp_path):
     assert any("wrong record" in e["why"] for e in d["evals"])
 
 
-def test_masked_values_never_become_literals(tmp_path):
+def test_a_fill_todo_names_the_recorded_value_and_stays_a_placeholder(tmp_path):
     d = dt.draft("Flow A", dt.parse(steps_md())[2], "x")
     fills = [g for g in d["golden"] if g["hint"] == "fill"]
-    assert fills and all("masks it" in g["todo"] and "text" not in g for g in fills)
+    assert fills and all("the recorded value" in g["todo"] and "text" not in g for g in fills)
+    assert any("a date '01/02/2025' in Field 2" in g["todo"] for g in fills)  # the value as the steps recorded it
 
 
 def test_tours_skipped_existing_draft_kept_and_drafts_outside_tasks(tmp_path):

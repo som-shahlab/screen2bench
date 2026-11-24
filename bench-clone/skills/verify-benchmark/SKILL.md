@@ -1,6 +1,6 @@
 ---
 name: verify-benchmark
-description: Prove a bench-clone environment is benchmarkable - run the deterministic checks (determinism, golden paths, every control in every state, personal-data scan), then run and audit agent episodes. Use before claiming a clone works, is done, or before reporting any score.
+description: Prove a bench-clone environment is benchmarkable - run the deterministic checks (determinism, golden paths, every control in every state, what ships), then run and audit agent episodes. Use before claiming a clone works, is done, or before reporting any score.
 ---
 
 # Verify the benchmark
@@ -22,14 +22,12 @@ Run them on a committed tree, against a server started from that commit. Each sc
 | `check_tasks.py` | Each task can only be solved by doing it: it replays each task's golden, its wrong runs and its correct runs (`clone/counterexamples/`, `expect` fail or pass: each must end the way it says); no task's evals give full credit on another task's golden final state; and every value an eval compares that a golden step types or selects is in the goal or on a screen shown before that step (WARN), so an agent can know it. `--task <id> --ship` ships one task; the full run on HEAD is the DONE task check |
 | `check_ui_text.py` | Interface text comes from the recordings: every button, tab, column, heading and label string (data masked) appears in some recording frame's OCR or in `clone/UNRECORDED.md` (WARN); select, filter and tab values too. Needs the local `clone/frames/`, not CI |
 | `fidelity.py` | How closely the clone matches the recordings, frame by frame: each recording-anchored golden step and each `screens.md` route is paired with its recorded frame (side-by-side PNGs + `REVIEW.md` worst-first with the missing interface words) and scored for text recall/precision, layout offset and SSIM; plus screen, control and trace-anchor coverage. WARN only (recall < 0.8 or coverage < 1); needs local `clone/frames/` |
-| `deid_scan.py` | No term from the personal-data file appears anywhere in the project, case-insensitively. Also run it with `--git-diff <base>` before each commit and `--url <demo>` after each deploy. |
-| `carry_over.py` | No identifier-shaped value (phone, SSN, email, full date, ZIP, ID of 6+ digits, street address) and no person or organisation name that a recording frame shows (beside a label or a person word, as a seed-data name, or ending in Hospital/Clinic/Inc...) appears in anything that ships (files, file paths, image text, the whole git history), so data nobody listed in the personal-data file is caught too; values are never echoed. Public values that identify nobody go in `clone/carry_over_allow.txt` with a `# reason`. Needs the local `clone/frames/` OCR, like `check_ui_text.py` |
-| `git_hooks.py install` / `check` | pre-commit and commit-msg hooks run `deid_scan.py` on the staged files and the message, inside git, so a commit with a listed term is refused whoever makes it; fail closed if the scanner moved. Install at intake when `personal_data_file` is not `none`. |
-| `bench-clone:phi-reviewer` (agent) | Healthcare releases: a blind reviewer that reads only the export, its history and the running clone (never the recordings) and reports quasi-identifiers, free text, images, documents and licensed code text the scripts cannot see. Run before the first public release and after any change to seed data, documents or images; its report goes to the user with `fidelity.py`'s REVIEW.md for sign-off. |
+| `ship_check.sh` | Nothing local-only ships: no tracked frames, recordings, raw OCR, evidence or private files, no image identical to a recording frame, and no API key or token in the tree or the git history. The full run (gates.py) logs to `clone/evidence/ship-<HEAD>.log` |
+| `git_hooks.py install` / `check` | pre-commit and commit-msg hooks refuse an `sk-ant-` API key in the staged files and the message, inside git, whoever commits; fail closed if a hook changed. Installed at intake. |
 
 **At scale, shard:** `verify_sharded.sh` runs every check on one commit across several servers: routes are split into one group per port and swept in parallel, alongside `check_env.py` and `walk_golden.py` on servers of their own. `ci_watch.sh` runs it in the background on each new commit (see `references/checks.md`). The sweep costs about 0.4–1 s per control per state, and wall time is set by the largest group.
 
-The clone is ready for episodes only when every check (pytest when `tests/` exists, plus the six scripts; `verify_sharded.sh` runs all but `check_ui_text.py`) is GREEN on the same commit. Quote the `RESULT` line of `clone/evidence/ci/<sha>.txt` when you report.
+The clone is ready for episodes only when every check (pytest when `tests/` exists, plus the five scripts; `verify_sharded.sh` runs all but `check_ui_text.py`) is GREEN on the same commit. Quote the `RESULT` line of `clone/evidence/ci/<sha>.txt` when you report.
 
 **If you add your own check, watch it fail first:** plant the defect it should catch, confirm RED, remove it, confirm GREEN.
 

@@ -4,7 +4,7 @@ and the RESULT line every script ends with. Standard library only, except `jmesp
 Project layout (inside the user's clone project, found by walking up to a `clone/config.json`):
   clone/config.json      {"base_url": "http://127.0.0.1:3012", "viewport": [1280, 720], "zoom": 1.0,
                           "min_target_px": 16, "clock": "2026-01-15T09:00:00Z", "routes": ["/", ...],
-                          "source_globs": ["app/**/*.js"], "personal_data_file": "clone/personal_data.txt",
+                          "source_globs": ["app/**/*.js"],
                           "task_source": "inputs/tasks"   (port/hybrid: the input task JSONs; see task_modes)}
   clone/tasks/<id>.json  {"id", "goal", "start": "/path", "seed": 7, "max_steps": 20,
                           "origin": "port" | "create", "evals": [...], "golden": [step, ...]}
@@ -287,27 +287,6 @@ def load_config(root: Path) -> dict:
     if not cfg.get("base_url"):
         raise BenchError("clone/config.json has no base_url")
     return cfg
-
-
-def real_people(root: Path, cfg: dict) -> tuple[bool, str | None]:
-    """config "real_people" as the intake bound it: its value in the first commit that holds clone/config.json (the
-    working tree's outside git; unset means true), plus a RED when a later commit or the working tree changes it."""
-    seen = []
-    for sha in _git(root, "log", "--reverse", "--format=%H", "--", "clone/config.json").split():
-        try:
-            seen.append((f"commit {sha[:12]}", json.loads(_git(root, "show", f"{sha}:clone/config.json"))))
-        except ValueError:
-            continue
-    seen.append(("the working tree", cfg))
-    get = lambda c: c.get("real_people", True) if isinstance(c, dict) else True  # noqa: E731
-    bound = get(seen[0][1])
-    if bound not in (True, False):
-        return True, f"config.real_people is {bound!r} in {seen[0][0]}: it must be true or false"
-    for where, c in seen[1:]:
-        if get(c) is not bound:
-            return bound, (f"config.real_people is {str(bound).lower()} at intake ({seen[0][0]}) but {where} has "
-                           f"{json.dumps(get(c))}: the intake answer is binding; restore it")
-    return bound, None
 
 
 def load_tasks(root: Path, only: list[str] | None = None) -> list[dict]:

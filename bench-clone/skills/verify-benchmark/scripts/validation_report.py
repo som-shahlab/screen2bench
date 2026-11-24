@@ -8,11 +8,11 @@ clone/evidence/<check>-*.log.
   python3 validation_report.py [--root DIR]
 
 RESULT: GREEN only when every required check's newest log is GREEN and names the project HEAD as its build (a log of
-another build, of no build, or of uncommitted changes does not count). check_ui_text, carry_over and fidelity are
+another build, of no build, or of uncommitted changes does not count). check_ui_text and fidelity are
 required whenever the build is recorded (clone/frames, clone/trace/ or a config "recordings"/"videos" key); with no
-clone/frames here (git-ignored, so absent from a fresh checkout) check_ui_text and carry_over are ERROR, never skipped; milestones_check (milestones.py check) once any clone/tasks/*.json has "milestones";
+clone/frames here (git-ignored, so absent from a fresh checkout) check_ui_text is ERROR, never skipped; milestones_check (milestones.py check) once any clone/tasks/*.json has "milestones";
 pytest when tests/ exists (from the verify_sharded summary only). fidelity is advisory: GREEN or WARN on HEAD passes,
-and its row shows its RESULT summary (recall and SSIM medians, coverage). A sweep or a deid scan counts only from a full run
+and its row shows its RESULT summary (recall and SSIM medians, coverage). A sweep counts only from a full run
 (log line `scope: full`; a verify_sharded summary without `routes: subset`); a walk_golden log with `scope: subset`
 (--task, --changed) does not count. Exit 0 GREEN, 1 otherwise.
 """
@@ -42,11 +42,6 @@ CHECKS = [
     ("check_ui_text", "every UI string appears in a recording frame or clone/UNRECORDED.md; every value a frame "
      "shows in a select, filter, tab set or menu is an option there",
      "layout, colour, enabled state, other recorded text the clone is missing, values the frame sampling dropped"),
-    ("deid_scan", "no personal-data term in anything that ships: files, file names, image text, the whole git history; "
-     "no never-ship path (frames, raw, videos, OCR caches, the terms file) tracked or un-ignored", "quasi-identifiers and free-text names not in the list; PHI in pixels OCR cannot read "
-     "(handwriting, faces, barcodes)"),
-    ("carry_over", "no identifier a recording frame shows (ids, dates, phones, emails, addresses, labelled names) in "
-     "anything that ships, listed or not", "values the recordings' OCR missed; rare combinations of non-identifiers"),
     ("fidelity", "every recorded screen and control target loads in the clone (advisory: WARN passes); the totals "
      "list text recall, layout offsets and SSIM against the recorded frames", "behaviour (what a control does); "
      "states no recording shows; whether a WARN pair is a real difference"),
@@ -59,8 +54,8 @@ ADVISORY = {"fidelity"}  # a WARN RESULT passes: its thresholds are not yet cali
 def newest_log(root: Path, name: str) -> Path | None:
     logs = [p for p in (root / "clone" / "evidence").glob(f"{name}-*.log")
             if re.fullmatch(rf"{re.escape(name)}-\d{{8}}T\d{{6}}Z-\d+\.log", p.name)]
-    if name in ("sweep", "deid_scan"):  # a --route/--control/--task-start sweep, or a deid scan of some paths, a
-        logs = [p for p in logs if "\nscope: full" in "\n" + p.read_text()]  # page or a diff, is one slice
+    if name == "sweep":  # a --route/--control/--task-start sweep, a page or a diff, is one slice
+        logs = [p for p in logs if "\nscope: full" in "\n" + p.read_text()]
     if name == "check_tasks":  # a --no-replays run (quick_check's) skips the replays: not the task check
         logs = [p for p in logs if "replays: skipped (--no-" not in p.read_text()]
     if name == "walk_golden":  # a --task or --changed walk is a slice (older logs name no scope)
@@ -78,8 +73,7 @@ def read_log(path: Path) -> dict:
 
 
 # verify_sharded.sh summary line prefix -> check
-SHARDED = {"check_env": "check_env RESULT:", "walk_golden": "walk RESULT:", "check_tasks": "tasks RESULT:",
-           "deid_scan": "deid RESULT:", "carry_over": "carry_over RESULT:"}
+SHARDED = {"check_env": "check_env RESULT:", "walk_golden": "walk RESULT:", "check_tasks": "tasks RESULT:"}
 
 
 def sharded(root: Path, head: str) -> tuple[Path, dict[str, str], str] | None:
@@ -116,7 +110,7 @@ def main() -> int:
     except BenchError as e:
         die(str(e))
     head = _git(root, "rev-parse", "HEAD") if _git(root, "ls-files", "--", "clone/config.json") else ""
-    frame_checks = {"check_ui_text", "carry_over", "fidelity"}  # all read the local recording frames
+    frame_checks = {"check_ui_text", "fidelity"}  # both read the local recording frames
     with_ms = any("milestones" in json.loads(p.read_text()) for p in (root / "clone" / "tasks").glob("*.json"))
     try:
         cfg = json.loads((root / "clone" / "config.json").read_text())
@@ -131,7 +125,7 @@ def main() -> int:
     if recorded and not has_frames:
         problems += [f"{n}: ERROR — no clone/frames in this checkout (git-ignored): run it where the recording "
                      "frames are (or verify_sharded with --frames-dir); a recorded build never skips it"
-                     for n in ("check_ui_text", "carry_over")]
+                     for n in ("check_ui_text",)]
     summary, from_ci, final = sharded(root, head) or (None, {}, "")
     if final and not final.startswith("RESULT: GREEN"):
         problems.append(f"verify_sharded: {final[:160]}")

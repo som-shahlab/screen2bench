@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 VIDEO = re.compile(r"\b([\w.-]+\.(?:webm|mp4|mov|mkv|m4v))\b", re.I)
-DEFAULTS = {"interactive": True, "real_people": True, "mode": "create", "task_source": None, "evals_given": False,
+DEFAULTS = {"interactive": True, "mode": "create", "task_source": None, "evals_given": False,
             "episodes": True, "release": True, "viewport": [1280, 720], "zoom": 1, "concurrency": 8,
             "ports": {"main": 3100, "range": [3101, 3199]}, "recordings": "recordings", "videos": [],
             "contract_file": "CONTRACT.json", "done_file": None, "status_file": None}
@@ -38,11 +38,6 @@ def parse(text: str, project: Path | None = None) -> dict:
 
     if re.search(r"no human is present|nobody will answer|never use askuserquestion", low):
         found("interactive", False)
-    m = re.search(r"real people[^.:]*:\s*(yes|no)\b", low)
-    if m:
-        found("real_people", m.group(1) == "yes")
-    else:
-        assumed.append("real_people")
     m = re.search(r"(?:goals?|tasks?) in (\./?[\w./-]+?)(?:/\*\.json|/)?[\s(]", t)
     if m:
         found("task_source", m.group(1).rstrip("/").removeprefix("./"))

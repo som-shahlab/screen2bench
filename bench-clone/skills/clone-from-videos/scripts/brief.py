@@ -4,7 +4,7 @@
 (clone/private/brief/T01.md, ...), opened when that type is built (a single 59 KB brief was re-read 2-6 times
 and drove 2-3 compactions per build).
 
-Reads only prep's masked outputs (clone/private/packets/*: checklist.txt and packet.json; clone/frames/<video>/
+Reads prep's outputs (clone/private/packets/*: checklist.txt and packet.json; clone/frames/<video>/
 key frames) plus the task goals and the config. The index holds:
   FITS yes|no  (screens <= --max-screens and estimated tokens <= --max-tokens): yes = the solo path, no = the
                build workflow;
@@ -19,14 +19,13 @@ key frames) plus the task goals and the config. The index holds:
   each workflow recording's steps (every recording's also in clone/private/steps/<video>.md), from consecutive-frame
   OCR diffs, each recording with its own budget so every workflow's end is covered: time, screen, the control or
   label, and what changed (a screen or tab opened, a dialog, a field's value as a kind, a download, a row leaving a
-  list, a notice confirming a record action), masked with the packets' own Masker;
+  list, a notice confirming a record action), split into values and interface text by the packets' own Values;
   the contact sheets to read up front, all in one message: clone/private/sheets/types_NN.jpg (every screen's key
   frame, grouped by type) and clone/private/steps/steps_<video>_NN.jpg (up to STEP_IMAGES step frames per
   recording, in time order), 2x2 at 784x441 a frame with a label strip above each.
 A type's file holds, per screen, its key frames, its full-size tile (clone/private/tiles/tile_NN.jpg, for copying
 exact text), its checklist without the shared lines, and its states.
-Checklists are prep's masked text: personal data is already a surrogate or <PD>. Never paste a <PD> line's
-neighbourhood from a frame into the clone; use surrogates.py for every person, ID or organisation.
+Checklists are the recorded text, as recorded.
 """
 from __future__ import annotations
 
@@ -65,9 +64,9 @@ def tasks_of(root: Path, cfg: dict) -> list[dict]:
 
 
 def screens_of(root: Path) -> list[dict]:
-    from text_coverage import holds_private, private_terms  # noqa: PLC0415
+    from text_coverage import holds_record, record_terms  # noqa: PLC0415
 
-    private = private_terms(root)  # the type files list "ui" strings as text to copy (critics read them too)
+    terms = record_terms(root)  # the type files list "ui" strings as interface text to copy (critics read them too)
     out = []
     for d in sorted((root / "clone" / "private" / "packets").glob("*/")):
         p = read_json(d / "packet.json", {}) or {}
@@ -82,11 +81,11 @@ def screens_of(root: Path) -> list[dict]:
         best = next((k for k in kf if k.get("why") == "most text"), kf[0] if kf else None)
         ui = list(dict.fromkeys(it["text"].strip() for it in p.get("checklist") or []
                                 if it.get("kind") == "ui" and it.get("text", "").strip()
-                                and not holds_private(it["text"], private)))
+                                and not holds_record(it["text"], terms)))
         out.append({"id": p.get("id") or d.name, "head": head, "items": items, "seen_in": p.get("seen_in") or {},
                     "states": [st for st in p.get("states") or [] if isinstance(st, dict)],
                     "key_frames": [k["frame"] for k in kf], "tile_frame": best["frame"] if best else None,
-                    "ui": ui or [t for _, _, t in items if "<PD>" not in t and not holds_private(t, private)]})
+                    "ui": ui or [t for _, _, t in items if not holds_record(t, terms)]})
     return out
 
 
@@ -111,37 +110,8 @@ SHEET_PER, CELL_W, CELL_H = 4, 784, 441
 SHEET_TOKENS = 2000  # a 1568x930 image
 TYPE_J = 0.6  # screens of one type: their own interface words overlap this much (Jaccard) pairwise
 STRIP = 24  # px: the id strip above each image
-# tiles are NOT masked. Black boxes hide each field's look (a banner's layout, a date's format) and the builder
-# guesses; privacy does not depend on the builder never seeing a value: every commit replaces recorded values
-# with surrogates automatically (privacy_fix.py via the pre-commit hook).
-MASK = False
-# identifier-shaped words blacked out on the tiles: dates, phone/fax numbers, long digit runs, MRN-like codes
-ID_SHAPED = re.compile(r"\d{4}-\d\d-\d\d|\d{1,2}/\d{1,2}/\d{2,4}|\(?\d{3}\)?[-. ]?\d{3}[-.]\d{4}|\d{5,}|[A-Z]{2,5}-?\d{4,}")
-WORD = re.compile(r"[a-z]{3,}")
-
-
-def redaction(root: Path, cfg: dict):
-    """(frame id -> boxes to black out): OCR words that hold a personal-data term's name token or are identifier-
-    shaped. The builder reads every label legibly but never a real name, ID or date, so it cannot type one."""
-    pd = root / str(cfg.get("personal_data_file") or "clone/personal_data.txt")
-    toks = set()
-    if pd.is_file():
-        for ln in pd.read_text(errors="replace").splitlines():
-            if ln.strip() and not ln.startswith("#"):
-                toks |= set(WORD.findall(ln.lower()))
-    boxes: dict[str, list] = {}
-    for f in (root / "clone" / "frames").glob("*/ocr_words.json"):
-        for fid, words in (read_json(f, {}) or {}).get("frames", {}).items():
-            for w in words or []:
-                if isinstance(w, list) and len(w) == 5 and isinstance(w[0], str):
-                    if ID_SHAPED.search(w[0]) or set(WORD.findall(w[0].lower())) & toks:
-                        boxes.setdefault(fid, []).append(w[1:])
-    return boxes
-
-
 def tiles(root: Path, screens: list[dict], write: bool, cfg: dict | None = None) -> list[Path]:
-    """Each screen's key frame at full size (TILE_PER per image), labelled with the screen id, personal data blacked
-    out: every label legible, no real name, ID or date."""
+    """Each screen's key frame at full size (TILE_PER per image), labelled with the screen id."""
     cells = [(s["id"], root / "clone" / "frames" / f"{s['tile_frame']}.jpg") for s in screens if s.get("tile_frame")]
     cells = [(i, f) for i, f in cells if f.is_file()]
     out_dir = root / "clone" / "private" / "tiles"
@@ -149,19 +119,13 @@ def tiles(root: Path, screens: list[dict], write: bool, cfg: dict | None = None)
     if not write:
         return paths
     from PIL import Image, ImageDraw
-    hide = redaction(root, cfg or {}) if MASK else {}
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("tile_*.jpg"):
         old.unlink()
     for n, path in zip(range(0, len(cells), TILE_PER), paths):
         ims = []
         for sid, f in cells[n:n + TILE_PER]:
-            im = Image.open(f).convert("RGB")
-            if MASK:
-                dr = ImageDraw.Draw(im)
-                for x0, y0, x1, y1 in hide.get(f.stem, []):
-                    dr.rectangle([x0 - 2, y0 - 2, x1 + 2, y1 + 2], fill="black")
-            ims.append((sid, im))
+            ims.append((sid, Image.open(f).convert("RGB")))
         w, h = max(im.width for _, im in ims), max(im.height for _, im in ims)
         cols = 1 if TILE_PER == 1 else 2
         # the id goes in a strip ABOVE the frame: a label drawn on the frame covered the app's logo and first nav items
@@ -208,7 +172,7 @@ CPT = re.compile(r"^(?:\d{5}|[A-Z]\d{4})$")
 
 
 def _prep():
-    """prep.py (trace-recordings) as a module: lines_of, Masker, masker_for, transient."""
+    """prep.py (trace-recordings) as a module: lines_of, Values, values_for, seg_key, transient."""
     if str(TRACE) not in sys.path:
         sys.path.insert(0, str(TRACE))
     import prep  # noqa: PLC0415
@@ -240,30 +204,35 @@ def _frame_lines(root: Path, video: str, prep) -> dict[str, list]:
     return {n: [(ln.strip(), None) for ln in str(t).splitlines() if ln.strip()] for n, t in o.items()}
 
 
-def value_kind(raw: str, masked: str) -> str:
-    """What kind of value a line holds, never the value: a date, an ID, a code, a name, a number, free text, or (an
-    interface word the masker left alone, short) the option chosen, quoted."""
-    import carry_over as co  # noqa: PLC0415 (prep put verify-benchmark on the path)
+VALUE_MAX = 120  # characters of a quoted value: an OCR line can be a whole banner
+
+
+def value_kind(raw: str, is_value: bool) -> str:
+    """What kind of value a line holds, then the value as recorded (cut at VALUE_MAX characters, then '…'): a date,
+    an ID, a code, a name, a number, free text, or (interface words only, short) the option chosen. is_value: the
+    line holds a record value (Values)."""
+    import words as co  # noqa: PLC0415 (prep put verify-benchmark on the path)
     kinds = {k for k, _, _, _ in co.spans(raw)}
     s = raw.strip()
+    s = s if len(s) <= VALUE_MAX else s[:VALUE_MAX] + "…"
     if ICD.match(s):
-        return "an ICD-10 code"
+        return f"an ICD-10 code '{s}'"
     if CPT.match(s):
-        return "a CPT/HCPCS code"
+        return f"a CPT/HCPCS code '{s}'"
     for k, name in (("date", "a date"), ("phone", "a phone number"), ("email", "an email"), ("ssn", "an SSN"),
                     ("id", "an ID")):
         if k in kinds:
-            return name
-    if masked != raw:
-        return "a name or identifier (masked)"
+            return f"{name} '{s}'"
+    if is_value:
+        return f"a name or identifier '{s}'"
     if re.fullmatch(r"[\d.,$%/ -]+", s):
-        return "a number"
+        return f"a number '{s}'"
     n = len(s.split())
-    from deid_scan import known  # noqa: PLC0415
+    from words import known  # noqa: PLC0415
     toks = re.findall(r"[a-z]+", s.lower())
     if n <= 4 and toks and not re.search(r"\d", s) and all(known(w) for w in toks):
-        return f"{OPTION_SET} '{masked}'"  # ordinary words only: a misread name never shows
-    return f"free text ({n} words)"
+        return f"{OPTION_SET} '{s}'"  # ordinary words only (at most 4 words, never cut)
+    return f"free text ({n} words) '{s}'"
 
 
 def _label(lines: list, i: int, skip: set[str]) -> str:
@@ -289,7 +258,7 @@ def _label(lines: list, i: int, skip: set[str]) -> str:
 
 def _diff(old: list, new: list) -> tuple[list[int], list[tuple[int, int]], int]:
     """(indexes of new lines that appeared, [(old index, new index)] of lines whose text changed in place, vertical
-    scroll in px) between two frames' masked lines [(masked, raw, box)]. Lines found in both frames give the scroll;
+    scroll in px) between two frames' lines [(key, raw, box)] (key: the line as recorded). Lines found in both frames give the scroll;
     a new line whose place (scroll undone) held another text changed in place; one whose place was off the old frame
     scrolled into view and counts as neither; OCR jitter (two readings of one text) is no change."""
     import difflib  # noqa: PLC0415
@@ -333,14 +302,9 @@ def _document(lines: list) -> bool:
     return len(lines) >= 5 and sum(len(m.split()) >= 6 for m, _, _ in lines) >= 0.4 * len(lines)
 
 
-def notice_text(masked: str) -> str:
-    """A notice's action phrase alone ('... cleared from ...'): every word around it reads '...', since what was
-    acted on is often a record's name, and a name made of ordinary words passes any dictionary test."""
-    m = NOTICE.search(masked)
-    if not m:
-        return ""
-    return " ".join((["..."] if masked[:m.start()].strip() else []) + [m.group(0)]
-                    + (["..."] if masked[m.end():].strip() else []))
+def notice_text(text: str) -> str:
+    """A notice's text as recorded ('Referral cleared from worklist'), or "" when it holds no action phrase."""
+    return " ".join(text.split()) if NOTICE.search(text) else ""
 
 
 def _same_notice(a: str, b: str) -> bool:
@@ -372,19 +336,19 @@ def _notices(lines: list, ever: set[str], first: bool = False) -> list[int]:
     return hits[:1]
 
 
-def transcript(root: Path, video: str, mask=None, info: dict | None = None, screens: list[dict] | None = None,
+def transcript(root: Path, video: str, values=None, info: dict | None = None, screens: list[dict] | None = None,
                prep=None) -> list[dict]:
     """The recording's steps from consecutive-frame OCR diffs: [{"t", "frame", "screen", "control", "what", "kind"}],
     in order. A step is a screen or tab opened (a document view said so), a dialog or panel appearing (named by its
-    title) or closing, a field getting a value (its label; a kind, never the value; an option's interface text
-    quoted), a download, a row leaving a list, or a notice confirming a record action (its action words only;
+    title) or closing, a field getting a value (its label, the value's kind and the value as recorded; an option's
+    interface text quoted), a download, a row leaving a list, or a notice confirming a record action (its action words only;
     after a screen change it is added to that step, so a record action whose control also leaves the screen is
     still in the trace). A notice only adds: every other step is the one the trace has without notices, and a
     same-screen notice is its own step after the frame's others. None on a document view opened (a letter's "has been
-    denied" is its text) and none scrolled into view: a notice appears in place. Text is masked with the packets' own Masker (personal data a surrogate or <PD>), so a step
-    holds nothing the packets do not."""
+    denied" is its text) and none scrolled into view: a notice appears in place. Lines are compared as recorded, and
+    the packets' own Values tell a line holding a record value from interface text."""
     prep = prep or _prep()
-    mask = mask or prep.masker_for(root)
+    values = values or prep.values_for(root)
     if info is None:
         info = (read_json(root / "clone" / "private" / "packets" / "index.json", {}) or {}).get("frames") or {}
     spans = timelines(screens) if screens is not None else {}
@@ -400,7 +364,7 @@ def transcript(root: Path, video: str, mask=None, info: dict | None = None, scre
     seen: dict[str, list] = {}  # screen -> its lines when last left, in this video
     shown: set[str] = set()  # every line shown since this screen opened: OCR that re-segments a line is no change
     counts: dict[tuple, int] = {}  # (screen, a list count's text with # for its number) -> the number last shown
-    ever: set[str] = set()  # every masked line shown so far in this recording: a notice is new text
+    ever: set[str] = set()  # every line shown so far in this recording: a notice is new text
     noted: list[list] = []  # [notice, t logged, t last seen]: OCR re-reads one notice in the next frames
     since = 0.0  # t of the last screen change: a notice logged before it was another action's
     later: list[tuple[int, dict]] = []  # (index, same-screen notice step): inserted at the end, so no other step moves
@@ -420,8 +384,9 @@ def transcript(root: Path, video: str, mask=None, info: dict | None = None, scre
             continue
         inf = info.get(f"{video}/{fid}", {})
         raw = lines_of(str(inf.get("dup_of") or f"{video}/{fid}"))
-        lines = [(mask(r), r, b) for r, b in raw]
-        sig = frozenset(w for m, _, _ in lines for w in prep.ui_words(m))
+        lines = [(r, r, b) for r, b in raw]  # (key, raw, box): steps diff on the line as recorded
+        vals = {r for r, _ in raw if values.spans(r)}  # lines holding a record value
+        sig = frozenset(w for r, _ in raw for w in prep.ui_words(prep.seg_key(values, r)))
         screen = inf.get("screen") if info else next(
             (sid for a, b, sid in spans.get(video, []) if a - 0.01 <= t <= b + 0.01), None)
         state = inf.get("state")
@@ -430,7 +395,8 @@ def transcript(root: Path, video: str, mask=None, info: dict | None = None, scre
         if dl:
             ext = re.search(r"\.(pdf|docx?|xlsx?|csv|png|jpe?g|txt)\b", dl[0], re.I)
             add(t, fid, screen or (prev[0] if prev else None), "",
-                f"a download ({ext.group(1).lower() + ' file' if ext else 'file'})", "download")
+                f"a download ({ext.group(1).lower() + ' file' if ext else 'file'}) '{' '.join(dl[0].split())[:VALUE_MAX]}'",
+                "download")
         if inf.get("transient") or (not info and prep.transient(sig, "\n".join(r for r, _ in raw))) or not lines:
             if prev and dl:
                 prev = (prev[0], prev[1], prev[2] + [x for x in lines if x[0] in dl])
@@ -467,14 +433,14 @@ def transcript(root: Path, video: str, mask=None, info: dict | None = None, scre
             if note and abs(dy) >= SCROLL_PX and notes[0] not in set(appeared) | {i for _, i in changed}:
                 note = ""   # scrolled into view: text the page holds, not a confirmation that appeared
                 noted.pop()
-            titles = sorted((i for i in appeared if lines[i][0] == lines[i][1] and not re.search(r"\d", lines[i][0])
+            titles = sorted((i for i in appeared if lines[i][1] not in vals and not re.search(r"\d", lines[i][0])
                              and re.search(r"[A-Za-z]{3}", lines[i][0]) and lines[i][2] is not None),
                             key=lambda i: (-(lines[i][2][3] - lines[i][2][1]), lines[i][2][1]))
             gone = len(prev[2]) - len(lines)
             reps = Counter(m for m, _, _ in lines)
             rows = max(reps.values(), default=0) >= 4  # a list: rows scroll, highlight and re-read
-            if rows:  # only text that is not a row's (once on screen, no digits, no personal data) makes a dialog
-                appeared = [i for i in appeared if reps[lines[i][0]] == 1 and lines[i][0] == lines[i][1]
+            if rows:  # only text that is not a row's (once on screen, no digits, no record value) makes a dialog
+                appeared = [i for i in appeared if reps[lines[i][0]] == 1 and lines[i][1] not in vals
                             and not re.search(r"\d", lines[i][0])]
             if len(appeared) >= 4:
                 title = lines[titles[0]][0] if titles else ""
@@ -494,9 +460,9 @@ def transcript(root: Path, video: str, mask=None, info: dict | None = None, scre
                 else:
                     for i in cands:
                         m, r, _ = lines[i]
-                        lab = _label(lines, i, skip)
+                        lab = _label(lines, i, skip | vals)
                         n0 = len(events)
-                        add(t, fid, screen, lab, f"{lab or 'a field'} got {value_kind(r, m)}", "value")
+                        add(t, fid, screen, lab, f"{lab or 'a field'} got {value_kind(r, r in vals)}", "value")
                         if note and i == notes[0] and len(events) > n0:
                             misread = events[-1]   # the notice's own line, logged as a new field value
         for m, _, _ in lines:  # a list's count that fell: a row left the list (cleared, sent, moved on)
@@ -619,11 +585,11 @@ def step_line(n: int, e: dict, image: str = "") -> str:
 def transcripts(root: Path, screens: list[dict] | None = None) -> dict[str, dict]:
     """{video: {"kind": "workflow"|"tour", "events": [...]}} for every recording, each thinned to its own budget."""
     prep = _prep()
-    mask = prep.masker_for(root)
+    values = prep.values_for(root)
     info = (read_json(root / "clone" / "private" / "packets" / "index.json", {}) or {}).get("frames") or {}
     out = {}
     for v, kind in videos(root):
-        ev = transcript(root, v, mask, info, screens if not info else None, prep)
+        ev = transcript(root, v, values, info, screens if not info else None, prep)
         out[v] = {"kind": kind, "events": thin(ev, STEP_EVENTS[kind], fields=kind == "workflow")}
     return out
 
@@ -710,8 +676,8 @@ def write_steps(root: Path, trs: dict[str, dict], imgs: dict) -> None:
     for v, tr in trs.items():
         body = [step_line(i + 1, e, image_ref(imgs.get((v, i)))) for i, e in enumerate(tr["events"])]
         (d / f"{v}.md").write_text(f"# {v} ({tr['kind']} recording): its steps in order, from consecutive-frame OCR "
-                                   "changes. t · screen · control · what changed (values masked: a kind, never the "
-                                   "value)\n" + "\n".join(body) + "\n")
+                                   "changes. t · screen · control · what changed (a value: its kind and the value "
+                                   "as recorded)\n" + "\n".join(body) + "\n")
 
 
 def goal_stubs(root: Path, trs: dict[str, dict] | None = None) -> dict[str, str]:
@@ -965,18 +931,21 @@ def shown_forms(name: str, lines: list[str]) -> list[str]:
 
 
 def people(root: Path) -> list[str]:
+    """The recorded people (prep's record_terms.json: the full names its person harvesters found, in first-seen
+    order), then the extra rows (spare_people.json) for rows no recording shows."""
     priv = root / "clone" / "private"
-    rec = [r.get("name") for r in read_json(priv / "surrogate_records.json", []) or [] if isinstance(r, dict)]
+    cats = set(_prep().CATS[:3])
+    terms = read_json(priv / "record_terms.json", {}) or {}
+    rec = [t for t, e in terms.items() if isinstance(e, dict) and e.get("category") in cats and " " in t.strip()]
     spare = [f"{r.get('name')} | dob {r.get('dob')} | mrn {r.get('mrn')} | phone {r.get('phone')}"
              for r in read_json(priv / "spare_people.json", []) or [] if isinstance(r, dict)]
     drawn = [ln for f in sorted((priv / "packets").glob("*/checklist.txt"))
              for ln in f.read_text(errors="replace").splitlines() if not ln.startswith("#")]
     out = []
     for i, n in enumerate(rec):
-        if n:
-            forms = shown_forms(n, drawn)
-            out.append(f"recorded person {i + 1} -> {n}" +
-                       (" (the screens draw it " + " or ".join(f'"{f}"' for f in forms) + ")" if forms else ""))
+        forms = shown_forms(n, drawn)
+        out.append(f"recorded person {i + 1}: {n}" +
+                   (" (the screens draw it " + " or ".join(f'"{f}"' for f in forms) + ")" if forms else ""))
     return out + [f"extra row: {x}" for x in spare]
 
 
@@ -989,7 +958,7 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
     cfg = read_json(root / "clone" / "config.json", {}) or {}
     tasks = tasks_of(root, cfg)
     safe = read_json(root / "clone" / "private" / "goals.json", {}) or {}
-    for t in tasks:  # quick_prepare's goals with every real value replaced: the only goal text the clone may ship
+    for t in tasks:  # quick_prepare's goals (the task files' goals, or its stubs)
         t["goal"] = safe.get(t["id"], t["goal"])
     screens = screens_of(root)
     trs = transcripts(root, screens)
@@ -1025,7 +994,7 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
                "sub-tab. The recordings show it for one record or a few; the clone builds it once, as a template over "
                "the seed, routed with the record's id (`/patient/:id/orders`), so each tab and sub-tab works for "
                "every record. Seed every record the recordings open, each in the state its frames show (status, document list, "
-               "filled fields), with names and IDs from the surrogate map and any document body written new: the same "
+               "filled fields), with its names, IDs, organisations and document bodies copied exactly as the frames show them: the same "
                "template showing a second record in another state is a second seeded record with its own screens.md "
                "line (no second route or component), and a click-through reaches it only if it is seeded. Every screen's image is its type's reference. A state is the same screen scrolled, "
                "with a row selected, or showing another record. A dialog, open menu or open drop-down list, or "
@@ -1038,10 +1007,9 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
     if stubs:  # a stub is a recorded workflow to turn into a task, never a goal to copy
         out.append("## Tasks (one clone/tasks/<id>.json each; these stubs are the recorded workflows to turn into "
                    "tasks: write each goal in your own words from its transcript under Recorded steps, with the "
-                   "surrogate names, IDs and dates)")
+                   "recorded names, IDs and dates)")
     else:
-        out.append("## Tasks (one clone/tasks/<id>.json each; the goal exactly as written here: real names, IDs and "
-                   "dates are already replaced by their surrogates)")
+        out.append("## Tasks (one clone/tasks/<id>.json each; the goal exactly as written here)")
     for t in tasks:
         out.append(f"- {t['id']} [{t['difficulty']}] {t['goal']}")
     if stubs:
@@ -1098,7 +1066,7 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
                 "writing or fixing it, Read the full-size frames below (each screen's tile and key frames, "
                 "clone/frames/<video>/<frame>.jpg): the contact sheets are an overview and blur small text. Each "
                 "screen below is a recorded instance: its interface text as recorded (labels, headings, buttons, "
-                "tabs, columns, empty states; data values left out: the seed's come from the surrogates). Copy it "
+                "tabs, columns, empty states; data values left out: the seed holds them, copied from the frames). Copy it "
                 "verbatim; the frame shows where it goes, each state's key frame shows that state.", ""]
         for s in g:
             where = str(tile_paths[tiled.index(s["id"])]) if s["id"] in tiled else "no frame"
@@ -1130,8 +1098,8 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
             sheet(path, cells[k * SHEET_PER:(k + 1) * SHEET_PER])
     out.append("## Recorded steps (t · screen · control · what changed; each workflow's here, each recording's also in "
                "clone/private/steps/<video>.md, with the contact sheet and cell of its frame). A workflow recording's "
-               "steps are its golden path. Its outcomes to check are the state changes: each field filled (values "
-               "are masked: their kind is given), each option chosen, each dialog submitted, each download its click "
+               "steps are its golden path. Its outcomes to check are the state changes: each field filled (its kind "
+               "and the value as recorded), each option chosen, each dialog submitted, each download its click "
                "records, and the final step (a status set, a row cleared from its worklist). Opening a screen is a "
                "step on the way, not an outcome.")
     for v, tr in trs.items():
@@ -1144,16 +1112,15 @@ def build(root: Path, max_tokens: int, max_screens: int, write_tiles: bool = Fal
                        f": clone/private/steps/{v}.md")
     out.append("")
     ppl = people(root)
-    out.append(f"## People for the seed ({len(ppl)}; use these names and values exactly, never a name from a frame)")
+    out.append(f"## People for the seed ({len(ppl)}; use these names and values exactly as recorded)")
     out += [f"  {x}" for x in ppl]
     if ppl:
         out.append("A golden step names a person as the screen draws them, which may be another word order "
                    "or punctuation than the list above (\"Family, Given\" for \"Given Family\"): use the form a line "
                    "says the screens draw, and once the screen is committed copy the name from the live page (names.py "
                    "--route <page>), character for character.")
-    out.append("Organisations (payers, suppliers, the practice): neutral names you invent (\"Lakeside Medical "
-               "Supply\"). Never type a recorded value: the commit hook replaces the ones it finds, and may rewrite your file. Invented identifiers are "
-               "fine; the gate flags only values the recordings show.")
+    out.append("Organisations (payers, suppliers, the practice), identifiers and document bodies: copy them exactly "
+               "as the frames show them. Invent only rows no recording shows.")
     out.append("")
     order = [v for v, tr in trs.items() if tr["kind"] == "workflow"] + [v for v, tr in trs.items()
                                                                        if tr["kind"] != "workflow"]
