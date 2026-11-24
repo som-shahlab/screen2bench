@@ -20,9 +20,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(ROOT / "skills" / "clone-from-videos" / "scripts"))
 sys.path.insert(0, str(ROOT / "hooks"))
+sys.path.insert(0, str(ROOT / "skills" / "verify-benchmark" / "scripts"))
 import compare_sheet  # noqa: E402
 import holds  # noqa: E402
 import reach  # noqa: E402
+import walk_golden  # noqa: E402
 
 
 def _serve(handler):
@@ -126,10 +128,38 @@ def test_a_walk_whose_server_dies_is_partial_not_unreachable():
 
 def test_a_lost_walk_is_read_as_partial():
     assert any("server lost: stopped after 2 page(s)".startswith(p) for p in reach.PARTIAL)
+
+
+def test_lost_names_a_server_that_stopped_answering():
     assert reach.lost("http://127.0.0.1:9", None, 1).startswith("the server at")
 
 
-def test_reach_walks_a_server_of_its_own(tmp_path):
+class _DeadBrowserPage:
+    def goto(self, url, timeout=None):
+        raise RuntimeError("browser closed")
+
+
+def test_lost_names_the_browser_after_lost_run_failed_opens():
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+
+        def do_GET(self):  # /__bench/health answers: the server is up
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+    srv, base = _serve(H)
+    try:
+        assert reach.lost(base, _DeadBrowserPage(), reach.LOST_RUN - 1) == ""  # fewer failures in a row: walk on
+        why = reach.lost(base, _DeadBrowserPage(), reach.LOST_RUN)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert why.startswith(f"{reach.LOST_RUN} pages in a row did not open") and "the browser failed" in why, why
+
+
+def test_reach_walks_a_server_of_its_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(walk_golden, "stop_on_signal", lambda: None)  # keep pytest's own SIGTERM/SIGHUP handlers
     (tmp_path / "clone").mkdir()
     (tmp_path / "clone" / "config.json").write_text(json.dumps({"base_url": "http://127.0.0.1:9"}))
     (tmp_path / "server.py").write_text(
@@ -145,5 +175,4 @@ def test_reach_walks_a_server_of_its_own(tmp_path):
     try:
         assert procs and url != "http://127.0.0.1:9", url
     finally:
-        import walk_golden
         walk_golden._stop_servers(procs)
