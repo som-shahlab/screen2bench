@@ -155,7 +155,7 @@ uses your git credentials (for example `gh auth login`). From a local checkout, 
 
 ### Requirements
 
-- Python 3.11 or newer, and `ffmpeg` on `PATH`. On Linux, the name checks also need `/usr/share/dict/words` (for
+- Python 3.11 or newer, and `ffmpeg` on `PATH`. On Linux, recording processing also needs `/usr/share/dict/words` (for
   example the `wamerican` package); macOS ships one.
 - An OCR engine for recording processing and the text and fidelity checks: Apple Vision (through
   `pyobjc-framework-Vision`, on macOS) or the `tesseract` binary. Without one, they stop with an error.
@@ -295,7 +295,7 @@ stated limit.
 | `check_tasks.py`, `task_lint.py` | Task validity, and static lint against the task standard |
 | `check_ui_text.py`, `fidelity.py` | Interface text against the recordings; each screen paired with its recorded frame (text recall, layout, SSIM, a side-by-side review sheet) |
 | `milestones.py` | 2 to 20 model-free milestones per task, for episode progress summaries |
-| `ship_check.sh`, `git_hooks.py` | What ships: no never-ship path is tracked, no recorded frame is copied into the app, and no API key is in the tree or its history |
+| `ship_check.sh`, `git_hooks.py` | What ships: no never-ship path is tracked, no recorded frame is copied into the app, and no API key, token or private key is in the tree or its history |
 | `run_episode.py` | Runs one agent episode against the clone and writes its trajectory |
 | `rank_check.py` | With the original app or a test instance of it: does the clone order agents the way the original does |
 | `done_check.py`, `validation_report.py` | The done gate, and `clone/VALIDATION.md` (one row per check, with its newest log) |
