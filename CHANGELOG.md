@@ -8,8 +8,8 @@
 - `reach.py` walks a server of its own, started from the working tree, so a restart of the build's server cannot cut the
   walk. A walk whose server or browser dies part-way is a partial walk (`server lost:`), read like a timed one, and is
   not reused.
-- `holds.type_strings` reads the brief's measured labels whole: a label over 60 characters or one with an apostrophe no
-  longer turns the colour text between two labels into a required string.
+- `holds.type_strings` reads the brief's measured labels whole, so the colour text between two labels is no longer a
+  required string. A label with an apostrophe is read whole; one over 60 characters is a body line and is not required.
 - `compare_sheet.py` reads `/__bench/state` with the `X-Bench: 1` header the server requires, so `:param` routes resolve
   to seeded records.
 

@@ -25,7 +25,7 @@ sys.path.insert(0, str(HOOKS))
 import guides  # noqa: E402
 
 RECORDED_BLOCKS = {"pa": 66, "dme": 15, "denials": 57}
-STEPS = ("walk_golden", "contract", "check_tasks", "check_env", "privacy_gate")
+STEPS = ("walk_golden", "contract", "check_tasks", "check_env", "ship")
 
 
 def git(root, *a):

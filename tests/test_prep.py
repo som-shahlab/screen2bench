@@ -186,8 +186,8 @@ def test_draft_lists_payers_and_providers_from_table_columns_and_labels_not_the_
 
 def test_draft_lists_no_person_from_a_provider_label_holding_interface_words():
     """A label value with one non-dictionary word is not a person by itself: "Referring Provider: Same As PCP" must
-    not list "Same Pcp" or "Pcp", nor "Ordering Provider: System Interface" list "System Interface", or the scrub would
-    rewrite the interface. A harvested person needs a listed first name or surname, or a word no dictionary has; an
+    not list "Same Pcp" or "Pcp", nor "Ordering Provider: System Interface" list "System Interface", or the record terms
+    would hold interface words. A harvested person needs a listed first name or surname, or a word no dictionary has; an
     acronym in capitals counts for neither. Real names after the same labels stay."""
     prep = _prep_module("prep_iface")
     lines = ["Referring Provider: Same As PCP", "Ordering Provider: System Interface",
@@ -258,8 +258,8 @@ def test_a_patients_name_in_a_title_bar_stays_a_name_not_a_vendor(tmp_path):
 
 
 def test_tab_strip_words_are_not_vendors_but_a_coined_or_branded_name_is():
-    """A tab strip's everyday words (Medications, Problem List, Appeals) are not the software's name, so the scrub
-    never turns every "Appeals" into an organisation value. A title segment needs a word no dictionary has; a brand after "Powered by" or before
+    """A tab strip's everyday words (Medications, Problem List, Appeals) are not the software's name, so the record
+    terms never list "Appeals" as an organisation. A title segment needs a word no dictionary has; a brand after "Powered by" or before
     a trademark sign counts as before."""
     prep = _prep_module("prep_tabs")
     if not prep_known("medications"):

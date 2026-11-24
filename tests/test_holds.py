@@ -24,7 +24,7 @@ PLUGIN = Path(__file__).resolve().parents[1] / "bench-clone"
 HOOKS = PLUGIN / "hooks"
 sys.path.insert(0, str(HOOKS))
 holds = importlib.import_module("holds")
-ALWAYS = ("walk_golden", "contract", "check_tasks", "check_env", "privacy_gate")
+ALWAYS = ("walk_golden", "contract", "check_tasks", "check_env", "ship")
 REMIND = "work-list item(s) are open"
 WRAP = ("wrap-up", "70%", "time is short")   # no time-based release text
 CHECK_TASK = {"id": "b1", "command": "python3 /p/scripts/quick_check.py /ws"}   # a check in the background
@@ -70,7 +70,7 @@ class Clone:
 
     def check(self, finish="GREEN"):
         sha = git(self.root, "rev-parse", "--short", "HEAD")
-        body = "".join(f"{k}: {'RED' if k == 'privacy_gate' and finish == 'RED' else 'GREEN'}\n" for k in ALWAYS)
+        body = "".join(f"{k}: {'RED' if k == 'ship' and finish == 'RED' else 'GREEN'}\n" for k in ALWAYS)
         f = self.root / "clone" / "evidence" / f"quick-{sha}.txt"
         f.write_text(body + f"RESULT: {finish} head {sha}\n")
         return f
@@ -406,11 +406,11 @@ def _lint(c, body="RESULT: GREEN \u2014 2 task(s); 0 WARN\n", after=1):
 
 def _all_done(c, gates="GREEN"):
     """Every work-list item closed with no quick_check run: markers for every type, a task per recorded workflow, a
-    GREEN task_lint on the current task files, a gates.py result on HEAD, and the critics, verifier, privacy reviewer
+    GREEN task_lint on the current task files, a gates.py result on HEAD, and the critics, verifier
     and task critic run."""
     r = c.root
     import holds
-    for kind in ("critic", "verifier", "phi-reviewer", "task-critic"):
+    for kind in ("critic", "verifier", "task-critic"):
         holds.note_agent(r, kind)
     holds.update(r, "open:review", lambda _: "the fidelity review ran")
     (r / "app" / "app.js").write_text("// T01\n// T02\n// T03\n")

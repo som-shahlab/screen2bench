@@ -454,13 +454,6 @@ def test_probe_public_rejects_sso_redirect_and_wall(stubs):
 TERM = "Zorblax Quintavel"
 
 
-def _deid(root: Path, *args: str, env: dict | None = None) -> str:
-    r = run([sys.executable, str(SCRIPTS / "deid_scan.py"), *args], root, env=env)
-    out = r.stdout + r.stderr
-    assert "zorblax" not in out.lower() and "quintavel" not in out.lower(), out  # the matched text is never echoed
-    return out
-
-
 def _ship(root: Path) -> str:
     """ship_check.py's never_ship and frame_copy checks (the ship step's path and frame parts) on root."""
     return "".join(run([sys.executable, str(SCRIPTS / "ship_check.py"), c], root).stdout for c in ("never_ship", "frame_copy"))
