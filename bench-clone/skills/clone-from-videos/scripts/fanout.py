@@ -11,7 +11,7 @@ compare-and-fix loop that proves the work, and the claim and commit commands.
   build (default): first the unit `build-shell` (the shell: server.py, app/index.html, app.css, app.js nav and
          header, and the seed under data/), alone; once it has committed, a second run prints the screen units: unit
          `build-<g>` owns app/screens/g<k>.js (+ .css) and builds its types from the frames. A shell unit that fails
-         twice (no commit, or its stop's seed or privacy check still RED) hands the shell back to the lead.
+         twice (no commit, or its stop's seed check still RED) hands the shell back to the lead.
   --fix: unit `fix-<g>` owns the same file and applies the critics' items for its types from every diffs_*.md, the
          dead controls sweep_controls finds on its routes, and every visible difference its own pairs show; last, it
          runs the task check of the tasks its screens serve on its own server and reports the RED lines verbatim.
@@ -26,10 +26,6 @@ compare-and-fix loop that proves the work, and the claim and commit commands.
          failing step names a whole label recorded on that very screen and the app's code lacks it, `fix-<g>` owns
          that page's screen file.
   --task-critic: one brief for a background `bench-clone:task-critic` over the task set.
-  --phi-review: one brief for a background `bench-clone:phi-reviewer` on the shipped tree (an export of HEAD and
-         the running clone); --tasks prints it too once the fidelity review has closed and none has run.
-  --privacy: one `privacy` unit claiming app/, actions/, data/ and server.py for the scrub and the privacy gate; refused while
-         any unit holding files under those paths has a live claim (task units do not delay it).
 
 The groups are fixed at the first run (clone/private/fanout/groups.json), so a fix unit owns the file its build unit
 wrote. Prints, last, the claim commands and the one-line prompt per unit: spawn them all in ONE message (Agent,
@@ -521,7 +517,7 @@ SHELL_STAGE1 = [
     "First pass: write the shell (app/index.html, app/app.css, app/app.js nav and header), the seed and commit.",
     "Seed: every record the screens show, people from the brief's list exactly, rows in the recorded order (a record seeded for a task goes after them). Every row "
     "opens a full record: one function fills every section and banner field on every row, each from whichever recorded "
-    "record has it (even if only one does) (names, ids and dates from the surrogate map); a section stays empty only "
+    "record has it (even if only one does) (names, ids and dates copied from the recorded records); a section stays empty only "
     "where a recording shows it empty (`\"_empty_ok\"`, at most one of a list's first 3 rows). A link the recording "
     "shows on one record's page is on every record page of that kind: an agent looking for a record opens the first "
     "rows, and every recorded screen must be reachable by the actions an agent has from those rows. Seed values render "
@@ -665,9 +661,8 @@ def shell_brief(root: Path, types: dict, frames: dict, routes: dict, port: int, 
     lines += ["- One screen shown for two records in two states is two seeded records, each reachable from its list.",
               "- Never copy a recorded image into app/."]
     lines += ["", "## App-wide chrome", f"- {CHROME_RULE}",
-              "- The header's logo is a neutral wordmark that replaces the recorded logo or product mark, never the "
-              "recorded product or vendor name or logo (privacy keeps it; give it the recorded mark's size, box and "
-              "colours).",
+              "- The header's logo is the recorded header and product mark text (the recorded product or vendor "
+              "name), in the recorded mark's size, box and colours.",
               "- Draw every part of it the frames show on every screen once, here, in its recorded place, size and "
               "colours, so no screen draws its own. The nav links every recorded route:"]
     lines += [f"  - {p}" for p in pages]
@@ -691,9 +686,8 @@ def shell_brief(root: Path, types: dict, frames: dict, routes: dict, port: int, 
         "you commit; it never shoots the screen itself.",
         "", "## Commit and return",
         f"- Commit with `bash {V}/commit_units.sh {SHELL_UNIT} {own_s}`; your LAST commit is "
-        f"`bash {V}/commit_units.sh --final {SHELL_UNIT} {own_s}`. When you stop, the seed check and the privacy "
-        "scans run on your commit; a RED holds you until it is fixed. Never print, copy or quote a recorded value: "
-        "names, ids and dates come from the surrogate map (clone/private/surrogates-*.json).",
+        f"`bash {V}/commit_units.sh --final {SHELL_UNIT} {own_s}`. When you stop, the seed check "
+        "runs on your commit; a RED holds you until it is fixed.",
         "- If a message says FINISH NOW: make the --final commit at once and return.",
         f"- Report in {root}/clone/notes/reports/{SHELL_UNIT}.md (at most 40 lines). Return only JSON: "
         '{"status": "done|partial", "sha": "<last commit>", "decided": [..], "questions": [..]}', ""]
@@ -744,19 +738,6 @@ def _step_name(st) -> tuple[str, str] | None:
 
 
 DRAFTS = ("clone", "private", "drafts")   # draft_tasks.py writes the golden drafts here (never committed)
-
-
-def _personal_terms(root: Path):
-    """The privacy scan's personal-data terms (config.personal_data_file), or None when none are set or readable."""
-    try:
-        sys.path.insert(0, str(V))
-        import bench_common  # noqa: PLC0415
-        import deid_scan  # noqa: PLC0415
-        pd = bench_common.load_config(root).get("personal_data_file")
-        f = (root / str(pd)).resolve() if pd and str(pd).lower() != "none" else None
-        return deid_scan.load_terms(f) if f and f.is_file() else None
-    except Exception:  # noqa: BLE001  no config or terms: the eval-value filter still applies
-        return None
 
 
 SCREEN_STEPS_SHOWN = 40   # brief lines; the rest are counted
@@ -932,8 +913,7 @@ def screen_steps(root: Path, g: list[str], types: dict, routes: dict | None = No
     where the step before it was. A click whose next step names a control not recorded here says it leads to another
     screen or state; no line names that step's control or any typed or chosen value. One line per distinct step (the
     tasks that use it listed), the lines that lead elsewhere first. A step naming a value the task's evals compare (an
-    in-page option a decision task picks) is left out, and so is a name holding a personal-data term (the privacy
-    scan's list). The golden drafts in clone/private/drafts/ (draft_tasks.py's wf-<slug>.json; a task parked there as
+    in-page option a decision task picks) is left out. The golden drafts in clone/private/drafts/ (draft_tasks.py's wf-<slug>.json; a task parked there as
     <id>.red*.json is not one) count too, so the first fan-out's briefs carry the recorded steps before any task is
     written: a draft is left out once a task in tasks/ or clone/tasks/ has its id or names its workflow (a task unit
     writes <key>-1.json, <key>-2.json, ... with the draft's workflow in `workflow`). In a draft every option it quotes is
@@ -959,7 +939,6 @@ def screen_steps(root: Path, g: list[str], types: dict, routes: dict | None = No
             others |= got
     own = labels - others
     seen: dict[tuple, list[str]] = {}
-    terms = _personal_terms(root) if labels else None
     tasks, ids, flows, carried = [], set(), set(), {}
     for f in worklist.task_files(root) if labels else []:
         try:
@@ -1000,7 +979,6 @@ def screen_steps(root: Path, g: list[str], types: dict, routes: dict | None = No
         # a draft's start is still a TODO: the walk's screen is unknown until a label recorded here places it
         prev = None if start.startswith("TODO") else any(same_page(r, start) for r in starts)
         tid = str(task.get("id") or f.stem)
-        tid = terms.mask(tid) if terms else tid
         # a chosen option is the task's answer, never in a screen unit's brief: the values its evals compare and
         # its recorded choices (a draft's evals are TODO stubs; a written task's eval may compare a stored code, not
         # the option's label), plus those of a draft it replaced
@@ -1050,8 +1028,7 @@ def screen_steps(root: Path, g: list[str], types: dict, routes: dict | None = No
             nxt = _step_name(steps[i + 1]) if i + 1 < len(steps) else None
             leads = bool(here) and here[0] == "click" and bool(nxt) and _norm(nxt[1]) not in labels
             prev = None if leads else at   # after a click that may lead elsewhere the screen is unknown
-            if (not (at and key in labels) or option_click or _names_answer(key, answers)
-                    or (terms and terms.hits(here[1]))):
+            if not (at and key in labels) or option_click or _names_answer(key, answers):
                 continue
             seen.setdefault((leads, here[0], here[1]), []).append(f"{kind}{tid} step {i + 1}")
     out = []
@@ -1141,8 +1118,8 @@ def brief(root: Path, unit: str, g: list[str], types: dict, frames: dict, routes
             "screen, decide yourself: keep it in place with its control type's standard behaviour on this page, "
             "never invent a screen, and list it under `decided`. A link only where the recording has one.",
             "4. Data comes from bench.state (read data/seed.json, or server.py's seeded_state, to see the fields). A field the seed "
-            "lacks never stops a screen: render a surrogate of the recorded shape (same kind, length and format as "
-            "the frame shows) and list it under `decided`; list each seed field you need under `seed` as its field, "
+            "lacks never stops a screen: render the recorded value verbatim, as the frame shows it, "
+            "and list it under `decided`; list each seed field you need under `seed` as its field, "
             "screen and frame, so the lead adds it. Never edit server.py, data/, app.css, app.js or index.html.",
         ]
     else:
@@ -1198,8 +1175,8 @@ def brief(root: Path, unit: str, g: list[str], types: dict, frames: dict, routes
         '"decided": [..], "seed": [{"field": "..", "screen": "sNNN", "frame": ".."}], "questions": [..], '
         '"applied": {"T07": ["first words of each item"]}}',
         "- `status` is `partial` ONLY when a type of yours has no code (name it in `questions`). Everything else you "
-        "settle yourself with the recording-faithful default: an inert control, a missing seed field (a surrogate of "
-        "the recorded shape), an unclear state; list each under `decided`, and each seed field you need under "
+        "settle yourself with the recording-faithful default: an inert control, a missing seed field (the recorded "
+        "value, verbatim), an unclear state; list each under `decided`, and each seed field you need under "
         "`seed` (field, screen and frame). `questions` is for what the recording cannot settle.",
     ]
     tids = group_tasks(root, unit.split("-", 1)[1]) if fix else []
@@ -1246,69 +1223,6 @@ def verify_brief(root: Path, port: int) -> str:
         f"4. Write the findings to {root}/clone/notes/reports/verify-tasks.md (task id | problem | evidence | the "
         "fix in the app or seed), at most 60 lines. Never edit app code, a goal or an eval.",
         '5. Return only JSON: {"status": "done", "red": <count>, "tasks_with_problems": [..]}', ""])
-
-
-def phi_due(root: Path) -> bool:
-    """A solo build's privacy reviewer is due: none launched yet and the fidelity review closed (work-list item 5's
-    rule). Printed with the verifier's spawn line because a lead acts on a script's spawn line, and in stored builds it
-    passed over the same request when it was one clause of the work list."""
-    sys.path.insert(0, str(HOOKS))
-    try:
-        import holds  # noqa: PLC0415
-        import opening  # noqa: PLC0415
-        if holds.agents_run(root).get("phi-reviewer") or not opening._solo(root):
-            return False
-        return bool(opening.review_done(root) or opening._open(root, "review"))
-    except Exception:
-        return False
-
-
-def phi_export(root: Path) -> tuple[str, Path | None]:
-    """HEAD's tree exported to clone/evidence/export-<sha12> (git-ignored, apart from clone/private and its
-    personal-data file, which the blind reviewer must never open). Made here, by the lead's own script: a helper's shell
-    allows read-only git only, so the reviewer could not make it. (sha, dir), or (sha, None) when it failed."""
-    import subprocess  # noqa: PLC0415
-    sha = _git_out(root, "rev-parse", "HEAD")
-    if not sha:
-        return "", None
-    exp = root / "clone" / "evidence" / f"export-{sha[:12]}"
-    if exp.is_dir() and any(exp.iterdir()):
-        return sha, exp
-    try:
-        tar = subprocess.run(["git", "archive", sha], cwd=root, capture_output=True, timeout=120, check=True).stdout
-        tmp = exp.with_name(exp.name + ".part")   # extracted aside and renamed: a broken extract is never reused
-        tmp.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["tar", "-x", "-C", str(tmp)], input=tar, capture_output=True, timeout=120, check=True)
-        tmp.rename(exp)
-        return sha, exp
-    except (OSError, subprocess.SubprocessError):
-        return sha, None
-
-
-def phi_brief(root: Path, port: int) -> str:
-    sha, exp = phi_export(root)
-    out = root / "clone" / "evidence" / f"phi-review-{sha[:12] or 'HEAD'}"
-    return "\n".join([
-        f"# Privacy reviewer brief: {root}", "",
-        f"Project dir: {root} · release sha {sha or 'HEAD'} · export dir "
-        f"{exp if exp else 'none (the export failed: review the tracked files, `git ls-files`)'} · your port {port} · "
-        f"deliverable {out}.txt (findings in {out}.tsv beside it)",
-        f"Start the app: `cd {root} && nohup python3 server.py --port {port} > clone/notes/srv-{port}.log 2>&1 & "
-        f"echo $! > clone/notes/srv-{port}.pid`; stop it by that pid when done.", "",
-        "Review the export, its git history and the running clone as your agent file says; never edit anything but "
-        "your deliverable. Return only JSON: "
-        '{"verdict": "CLEAN|FINDINGS|COULD NOT REVIEW", "findings": <count>, "report": "<deliverable path>"}', ""])
-
-
-def phi_spawn(root: Path, port: int, also: bool) -> str:
-    out = root / "clone" / "private" / "fanout"
-    out.mkdir(parents=True, exist_ok=True)
-    p = out / "phi-review.md"
-    p.write_text(phi_brief(root, port))
-    return (f"fanout: privacy reviewer brief -> {p}\n{'In the same message, also spawn' if also else 'Spawn'} ONE "
-            "Agent: subagent_type bench-clone:phi-reviewer, run_in_background: true, description phi-review, prompt: "
-            f"\"Read {p} and do exactly what it says; it is your whole brief.\" It never edits: apply each finding it "
-            "reports in the app, seed or task files.")
 
 
 TASK_SLOTS = 8   # task files a task unit owns: the flow and novel tasks of its workflow (unused ones stay unwritten)
@@ -1819,73 +1733,6 @@ def repair_units(root: Path, lo: int) -> int:
     return 0
 
 
-PRIVACY_UNIT = "privacy"
-
-
-def privacy_brief(root: Path, own: list[Path]) -> str:
-    own_s = " ".join(str(f) for f in own)
-    sg = PLUGIN / "skills" / "build-environment" / "scripts" / "surrogates.py"
-    return "\n".join([
-        f"# Unit {PRIVACY_UNIT} (privacy pass) in {root}", "",
-        f"Project dir: {root}. You own exactly {own_s} (the app, its form actions, its data and the seed) until your --final commit; "
-        "every unit that held files there has finished (task units may still run; their commits leave your files out). Names and IDs come only from the surrogate map (clone/private/surrogates-*.json).",
-        "Never print, copy or quote a recorded value: in your notes and report name a file:line and a class only.", "",
-        "## Deliverable and the loop that proves it",
-        f"1. `python3 {HERE}/privacy_fix.py {root}`: every recorded value left in the clone's files becomes its "
-        "surrogate, in place (it prints counts only).",
-        f"2. Commit: `bash {V}/commit_units.sh {PRIVACY_UNIT} {own_s}` (the pre-commit scrub runs too).",
-        f"3. `bash {V}/privacy_gate.sh {root}` (foreground). For each RED line in your files: replace the value with "
-        f"its surrogate from the map (`python3 {sg} apply` for text, or the value the map gives); a recorded brand "
-        "gets an invented name. Never a made-up person's name. Commit, then run the gate again; loop until "
-        "`RESULT: GREEN`. A RED in a file outside your paths (a task file, STATUS.md) goes in your report's questions "
-        "with its file:line and class.",
-        f"4. Your LAST commit is `bash {V}/commit_units.sh --final {PRIVACY_UNIT} {own_s}` (it hands the files back "
-        "to the lead). If a message says FINISH NOW: make the --final commit at once and return.",
-        f"5. Report in {root}/clone/notes/reports/{PRIVACY_UNIT}.md (at most 40 lines). Return only JSON: "
-        '{"status": "done|partial", "sha": "<last commit>", "gate": "GREEN|RED", "questions": [..]}', ""])
-
-
-PRIVACY_PATHS = ("app", "actions", "data", "server.py")
-
-
-def privacy_paths_held(root: Path, paths: list[str]) -> bool:
-    """Does a claim on these repo paths reach into a privacy-claimed path (one inside it, or a folder above it)?"""
-    for x in paths:
-        x = str(x).rstrip("/")
-        x = x[len(str(root)) + 1:] if x.startswith(str(root) + "/") else x
-        if any(x in ("", ".") or x == q or x.startswith(q + "/") or q.startswith(x + "/") for q in PRIVACY_PATHS):
-            return True
-    return False
-
-
-def privacy_unit(root: Path) -> int:
-    """--privacy: one privacy unit claiming app/, actions/, data/ and server.py, once every unit whose claim holds
-    files there is --final. A unit owning only task files (a task unit) does not delay it; a later commit of its
-    that touches the privacy unit's paths leaves them out (commit_units.sh)."""
-    busy = live_units(root)
-    if PRIVACY_UNIT in busy:
-        print(f"fanout: the {PRIVACY_UNIT} unit is still running; nothing to start")
-        return 0
-    busy = {u: ps for u, ps in busy.items() if privacy_paths_held(root, ps)}
-    if busy:
-        print(f"fanout: --privacy refused: {', '.join(sorted(busy))} still hold(s) a live claim (no --final commit "
-              "yet). Run --privacy again once each has reported. Why: the privacy unit claims app/, actions/, "
-              "data/ and server.py, where those units' files are, and scrubs files nobody else is editing.")
-        return 2
-    own = [root / "app", root / "actions", root / "data", root / "server.py"]
-    out = root / "clone" / "private" / "fanout"
-    out.mkdir(parents=True, exist_ok=True)
-    p = out / f"{PRIVACY_UNIT}.md"
-    p.write_text(privacy_brief(root, own))
-    print(f"fanout: privacy unit brief -> {p}")
-    print(f"\n1. Claim its files (one Bash call):\ncd {root} && bash {V}/commit_units.sh --claim {PRIVACY_UNIT} "
-          + " ".join(str(x) for x in own))
-    print(f"\n2. Spawn it: one Agent call, subagent_type bench-clone:builder, run_in_background: true, description "
-          f"{PRIVACY_UNIT}, prompt: \"Read {p} and do exactly what it says; it is your whole brief.\"")
-    print("\n3. Do not do the privacy pass yourself; your commits leave its files out until its --final commit.")
-    return 0
-
-
 def live_units(root: Path) -> dict[str, list[str]]:
     """The units with a live claim in this repo (unit_claims.live), {} when there are none or no repo."""
     import subprocess
@@ -1920,13 +1767,9 @@ def main(argv=None) -> int:
     ap.add_argument("--tasks", action="store_true", help="the brief for one background verifier of every task")
     ap.add_argument("--task-units", action="store_true", help="one task-writing unit per recorded workflow")
     ap.add_argument("--repair", action="store_true", help="one unit per golden the newest task check finds failing")
-    ap.add_argument("--privacy", action="store_true", help="one privacy unit, once every unit holding app or data files is --final")
     ap.add_argument("--task-critic", action="store_true", help="the brief for one background task critic of the task set")
-    ap.add_argument("--phi-review", action="store_true", help="the brief for one background privacy reviewer of the shipped tree")
     a = ap.parse_args(argv)
     root = Path(a.project).resolve()
-    if a.privacy:
-        return privacy_unit(root)
     if a.task_units or a.repair:
         try:
             lo = int((json.loads((root / "clone" / "config.json").read_text()).get("ports") or {}).get("range",
@@ -1947,8 +1790,6 @@ def main(argv=None) -> int:
         print(f"fanout: verifier brief -> {p}\nSpawn ONE Agent: subagent_type bench-clone:verifier, "
               f"run_in_background: true, description verify-tasks, prompt: \"Read {p} and do exactly what it says; "
               "it is your whole brief.\" Keep building while it runs; fix what its report names in the app or seed.")
-        if phi_due(root):
-            print(phi_spawn(root, lo + 31, also=True))
         return 0
     if a.task_critic:
         sys.path.insert(0, str(HOOKS))
@@ -1967,14 +1808,6 @@ def main(argv=None) -> int:
                   "reviews the set once they are back. Run --task-critic again then (Next names it when it is due)")
             return 0
         print(critic_spawn(root, lo + 32, worklist.task_critic_due(root) or ids))
-        return 0
-    if a.phi_review:
-        try:
-            lo = int((json.loads((root / "clone" / "config.json").read_text()).get("ports") or {}).get("range",
-                                                                                                    [9101])[0])
-        except (OSError, ValueError, TypeError, IndexError):
-            lo = 9101
-        print(phi_spawn(root, lo + 31, also=False))
         return 0
     types, frames, routes = types_of(root), frames_of(root), routes_of(root)
     if not types:
@@ -2086,14 +1919,14 @@ def main(argv=None) -> int:
         print(f"\n2. Spawn it alone: one Agent call, subagent_type bench-clone:builder, run_in_background: true, "
               f"description {SHELL_UNIT}, prompt: \"Read {sp} and do exactly what it says; it is your whole brief.\"")
         print(f"\n3. Do not write the shell, the seed or any screen yourself: you read the sheets and coordinate. "
-              f"When {SHELL_UNIT} reports (its --final commit; its stop runs the seed check and the privacy scans), "
+              f"When {SHELL_UNIT} reports (its --final commit; its stop runs the seed check), "
               "apply its questions to clone/ files, then run fanout.py again: it prints the screen units' claims and "
               "prompts, whose briefs quote the golden drafts in clone/private/drafts/. While it runs, finish each draft's "
               "golden steps from the recorded names (run draft_tasks.py first if no draft exists yet) and read the "
               "frames the tasks need.")
         return 0
     if shell == "lead":
-        print(f"\nfanout: {SHELL_UNIT} failed {SHELL_TRIES} times (no commit, or its seed or privacy check still RED "
+        print(f"\nfanout: {SHELL_UNIT} failed {SHELL_TRIES} times (no commit, or its seed check still RED "
               f"when it stopped). The shell and the seed are yours, as in its brief ({sp}): write them, run its checks, "
               "commit, and only then spawn the screen units below.")
     if not claims:

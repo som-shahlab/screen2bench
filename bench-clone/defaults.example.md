@@ -1,6 +1,6 @@
 # bench-clone defaults (example)
 
-Copy to `~/.claude/bench-clone/defaults.md` and edit. Intake reads it first and pre-fills the recommended answer for each question; it still confirms mode, budget and personal data every time. Values the scripts need are copied into the clone's `clone/config.json`.
+Copy to `~/.claude/bench-clone/defaults.md` and edit. Intake reads it first and pre-fills the recommended answer for each question; it still confirms mode and budget every time. Values the scripts need are copied into the clone's `clone/config.json`.
 
 - **GitHub owner for the clone repo:** your-github-user
 - **Deploy:** Vercel, public (anyone can open it without logging in)

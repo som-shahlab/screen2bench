@@ -7,7 +7,7 @@ description: Build the cloned app for a bench-clone project - environment contra
 
 Scripts: `${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts/` (below: `$V`). References: `${CLAUDE_SKILL_DIR}/references/`. Agents can't expand these variables: put the absolute paths in their prompts.
 
-**Healthcare software** (clinical or administrative): read `references/healthcare.md` before the first screen. Recordings may show real patients; nothing that ships may (replacement data via `scripts/surrogates.py`, documents regenerated, never cropped from frames).
+**Healthcare software** (clinical or administrative): read `references/healthcare.md` before the first screen. Every recorded value is copied as the frame shows it (documents rebuilt from their recorded text, never cropped from frames).
 
 Everything is built in parallel except the state and shell, which every screen depends on, and the golden drafts, which every screen prompt quotes (lane C, written while lane B runs). Each builder works in the shared checkout, owns only its unit's files (committed with `commit_units.sh`), and checks against its own server on its own port (clone-from-videos skill, Delegation).
 

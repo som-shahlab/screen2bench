@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE))
 
 from test_check_scripts import S, project  # noqa: E402
 
-CHECKS = ("check_env", "walk_golden", "sweep", "check_tasks", "deid_scan")
+CHECKS = ("check_env", "walk_golden", "sweep", "check_tasks")
 FULL = "scope: full (every config route)"
 
 
@@ -30,7 +30,7 @@ def _report(root: Path) -> tuple[int, str]:
 def _log(root: Path, name: str, stamp: str, build: str, result: str, warns: int = 0, scope: str = FULL) -> None:
     ev = root / "clone" / "evidence"
     ev.mkdir(parents=True, exist_ok=True)
-    body = [build] + ([scope] if name in ("sweep", "deid_scan") or scope != FULL else []) + [f"WARN x{i}" for i in range(warns)] + [f"RESULT: {result}"]
+    body = [build] + ([scope] if name == "sweep" or scope != FULL else []) + [f"WARN x{i}" for i in range(warns)] + [f"RESULT: {result}"]
     (ev / f"{name}-{stamp}-1.log").write_text("\n".join(body) + "\n")
 
 
@@ -48,14 +48,14 @@ def test_green_only_on_head(tmp_path):
     assert rc == 0 and out.splitlines()[-2].startswith("RESULT: GREEN"), out
     assert f"| walk_golden | GREEN | {head[:12]} | 2 |" in md and "| check_ui_text | not run |" in md, md
 
-    # a newer GREEN log of another build, a log with no build, and recorded frames (check_ui_text, carry_over and
-    # fidelity now required)
+    # a newer GREEN log of another build, a log with no build, and recorded frames (check_ui_text and fidelity now
+    # required)
     _log(root, "sweep", "20261104T020000Z", "build: 0123456789ab", "GREEN — fine")
     _log(root, "check_env", "20261104T020000Z", "WARN build: the server reports no build sha (dev)", "GREEN — ok")
     (root / "clone" / "frames").mkdir()
     rc, out = _report(root)
-    assert rc == 1 and "RESULT: RED — 5 problem(s)" in out, out
-    for want in ("RED check_env: GREEN but names no build", "RED check_ui_text: not run", "RED carry_over: not run",
+    assert rc == 1 and "RESULT: RED — 4 problem(s)" in out, out
+    for want in ("RED check_env: GREEN but names no build", "RED check_ui_text: not run",
                  "RED fidelity: not run",
                  f"RED sweep: GREEN but tested 0123456789ab, not HEAD {head[:12]}"):
         assert want in out, out
@@ -71,17 +71,11 @@ def test_green_only_on_head(tmp_path):
     assert "RED walk_golden: RESULT: RED — 1 problem(s); first: x" in _report(root)[1]
     _log(root, "walk_golden", "20261104T031000Z", f"build: {head[:12]}", "GREEN — fine")  # the full walk again
 
-    # deid: a newer scan of one page is a slice, and a full scan of another commit does not count (review finding)
-    _log(root, "deid_scan", "20261104T040000Z", "build: 0123456789ab (the tree)", "GREEN — ok")
-    _log(root, "deid_scan", "20261104T050000Z", f"build: {head[:12]} (the tree)", "GREEN — ok",
-         scope="scope: subset (0 path(s), 1 url(s), git diff -)")
-    assert f"RED deid_scan: GREEN but tested 0123456789ab, not HEAD {head[:12]}" in _report(root)[1]
-
     # verify_sharded's summary for HEAD is the record of the checks it runs (it tested a git archive of HEAD)
     v = root / "clone" / "evidence" / "verify"
     v.mkdir()
     lines = ["sha: x", "check_env RESULT: GREEN — ok", "walk RESULT: GREEN — ok", "tasks RESULT: GREEN — ok",
-             "sweeps GREEN: 3 / 4", "deid RESULT: GREEN — ok", "pytest: exit 0: 5 passed", "RESULT: RED — x: sweep"]
+             "sweeps GREEN: 3 / 4", "pytest: exit 0: 5 passed", "RESULT: RED — x: sweep"]
     (v / f"verify-{head[:7]}.txt").write_text("\n".join(lines) + "\n")
     rc, out = _report(root)
     assert rc == 1 and "RED sweep: RESULT: RED — 3 / 4 routes GREEN" in out and "RED check_ui_text: not run" in out, out
@@ -89,7 +83,7 @@ def test_green_only_on_head(tmp_path):
 
     # pytest failed: the per-check lines are GREEN but the summary's own RESULT is RED (review finding)
     (root / "tests").mkdir()
-    lines[4:] = ["sweeps GREEN: 4 / 4", "deid RESULT: GREEN — ok", "pytest: exit 1: 1 failed", "RESULT: RED — x: pytest"]
+    lines[4:] = ["sweeps GREEN: 4 / 4", "pytest: exit 1: 1 failed", "RESULT: RED — x: pytest"]
     (v / f"verify-{head[:7]}.txt").unlink()
     (v / f"verify-{head[:8]}.txt").write_text("\n".join(lines) + "\n")  # --short=7 grew on an ambiguous prefix
     (root / "clone" / "frames").rmdir()
@@ -135,7 +129,7 @@ def _committed(tmp_path, tasks=()) -> tuple[Path, str]:
 def test_fidelity_and_milestones_rows(tmp_path, name, result, other_build, passes):
     # fidelity is required once clone/frames exists, milestones_check once a task has "milestones"
     root, head = _committed(tmp_path, [{"id": "t1", "milestones": []}] if name == "milestones_check" else [])
-    base = CHECKS + (("check_ui_text", "carry_over") if name == "fidelity" else ())
+    base = CHECKS + (("check_ui_text",) if name == "fidelity" else ())
     for n in base:
         _log(root, n, "20261104T010000Z", f"build: {head[:12]}", "GREEN — fine")
     if name == "fidelity":
@@ -171,8 +165,8 @@ def test_milestones_check_log_names_head(tmp_path):
 
 @pytest.mark.parametrize("recorded", ["trace", "config"])
 def test_frame_checks_required_when_recorded_and_missing_frames_is_error(tmp_path, recorded):
-    """A fresh checkout has no clone/frames (git-ignored): a recorded build must not drop check_ui_text and
-    carry_over silently; missing frames are an ERROR."""
+    """A fresh checkout has no clone/frames (git-ignored): a recorded build must not drop check_ui_text
+    silently; missing frames are an ERROR."""
     root = project(tmp_path, [])
     if recorded == "trace":
         (root / "clone" / "trace").mkdir()
@@ -184,9 +178,9 @@ def test_frame_checks_required_when_recorded_and_missing_frames_is_error(tmp_pat
     _git(root, "add", "clone")
     _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c")
     head = _git(root, "rev-parse", "HEAD")
-    for n in CHECKS + ("check_ui_text", "carry_over", "fidelity"):
+    for n in CHECKS + ("check_ui_text", "fidelity"):
         _log(root, n, "20261104T010000Z", f"build: {head[:12]}", "GREEN — fine")
     rc, out = _report(root)
     assert rc == 1, out
-    for n in ("check_ui_text", "carry_over"):
+    for n in ("check_ui_text",):
         assert f"RED {n}: ERROR — no clone/frames" in out, out

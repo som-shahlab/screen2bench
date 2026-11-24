@@ -49,7 +49,7 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
     it = worklist.reviews(root, has_tasks=True)
     assert not it["done"] and "DUE now" in it["detail"] and "task-critic" in it["detail"]
     calls = [("bench-clone:critic", "critic group A"), ("general-purpose", "critic group B"),
-             ("bench-clone:verifier", "verify tasks"), ("bench-clone:phi-reviewer", "privacy"),
+             ("bench-clone:verifier", "verify tasks"),
              ("bench-clone:task-critic", "task review"),
              ("general-purpose", "explore")]
     for kind, desc in calls:
@@ -57,8 +57,7 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
                                      "tool_input": {"subagent_type": kind, "description": desc, "prompt": "x",
                                                     "run_in_background": True}}, env)
         assert out[0] == 0, out
-    assert holds.agents_run(root) == {"critic": 2, "verifier": 1, "phi-reviewer": 1, "task-critic": 1}
-    assert "phi-reviewer): 1 run" in worklist.reviews(root, has_tasks=True)["detail"]
+    assert holds.agents_run(root) == {"critic": 2, "verifier": 1, "task-critic": 1}
     d = root / "clone" / "private" / "review"
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.md").write_text("# Review\n\n## Group A\n- s001\n")
@@ -66,17 +65,10 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
     assert worklist.reviews(root, has_tasks=True)["done"]
 
 
-def test_a_foreground_phi_reviewer_is_refused_and_not_counted(root, env):
-    code, _ = run("agent_guard.py", {"hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(root),
-                                     "tool_input": {"subagent_type": "bench-clone:phi-reviewer", "prompt": "x",
-                                                    "run_in_background": False}}, env)
-    assert code == 2 and holds.agents_run(root) == {}
-
-
 def test_the_card_names_the_agents_and_item_5(root):
     every_type_coded(root)
     text = session_context.card(root, "compact")
-    for kind in ("bench-clone:critic", "bench-clone:verifier", "bench-clone:phi-reviewer"):
+    for kind in ("bench-clone:critic", "bench-clone:verifier"):
         assert kind in text, kind
     assert "5 fresh-context reviews" in text
 
@@ -87,52 +79,3 @@ def test_no_fix_pass_nudge_while_the_review_is_due(root):
     import post_tool
     every_type_coded(root)
     assert opening.review_due(root) and post_tool.lane_line(root, {}, None) == ""
-
-
-def test_the_privacy_reviewer_is_due_once_the_fidelity_review_closes(root):
-    """Asked for at the review's close, not at DONE: the finish line lifts the DONE hold, and a stored build that ran to
-    it never launched the privacy reviewer."""
-    every_type_coded(root)
-    assert "once the fidelity review closes" in worklist.reviews(root, has_tasks=True)["detail"]
-    d = root / "clone" / "private" / "review"
-    d.mkdir(parents=True, exist_ok=True)
-    (d / "index.md").write_text("# Review\n\n## Group A\n- s001\n")
-    (d / "diffs_A.md").write_text("- [ ] x\n")
-    det = worklist.reviews(root, has_tasks=True)["detail"]
-    assert "DUE now (the fidelity review is closed)" in det and "bench-clone:phi-reviewer" in det, det
-
-
-def test_the_task_brief_prints_the_privacy_reviewer_spawn_line_once_the_review_closes(root, capsys):
-    """A lead acts on a script's spawn line (the verifier, from fanout.py --tasks, ran in every stored build) and passed
-    over the privacy reviewer when it was one clause of the work list: --tasks prints its spawn line too, once the
-    fidelity review has closed and none has run; --phi-review prints it alone."""
-    import subprocess
-    import fanout
-    every_type_coded(root)
-    g = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    if not (root / ".git").exists():
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    subprocess.run(["git", "add", "app"], cwd=root, check=True)
-    subprocess.run(["git", "-c", "commit.gpgsign=false", "commit", "-qm", "x"], cwd=root, check=True, env={**__import__("os").environ, **g})
-    assert fanout.main([str(root), "--tasks"]) == 0
-    assert "phi-reviewer" not in capsys.readouterr().out                 # the review has not closed
-    d = root / "clone" / "private" / "review"
-    d.mkdir(parents=True, exist_ok=True)
-    (d / "index.md").write_text("# Review\n\n## Group A\n- s001\n")
-    (d / "diffs_A.md").write_text("- [ ] x\n")
-    assert fanout.main([str(root), "--tasks"]) == 0
-    out = capsys.readouterr().out
-    assert "subagent_type bench-clone:verifier" in out
-    assert "also spawn ONE Agent: subagent_type bench-clone:phi-reviewer, run_in_background: true" in out, out
-    brief = (root / "clone" / "private" / "fanout" / "phi-review.md").read_text()
-    assert "export dir" in brief and "/clone/evidence/phi-review-" in brief and "/clone/private/" not in brief
-    # a helper's shell runs read-only git only (guard.py): the script made the export, the brief asks for none
-    assert "git archive" not in brief and "tar -x" not in brief and "mkdir" not in brief, brief
-    exp = next((root / "clone" / "evidence").glob("export-*"))
-    assert (exp / "app" / "app.js").is_file() and not (exp / ".git").exists()
-    assert "fanout.py . --phi-review" in worklist.reviews(root, has_tasks=True)["detail"]
-    holds.update(root, "agents_run", lambda _: {"critic": 1, "verifier": 1, "phi-reviewer": 1})
-    assert fanout.main([str(root), "--tasks"]) == 0
-    assert "phi-reviewer" not in capsys.readouterr().out                 # one already ran
-    assert fanout.main([str(root), "--phi-review"]) == 0
-    assert "Spawn ONE Agent: subagent_type bench-clone:phi-reviewer" in capsys.readouterr().out

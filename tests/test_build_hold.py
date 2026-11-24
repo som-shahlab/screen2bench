@@ -2,7 +2,7 @@
 hold on unbuilt types, tasks or a stall. At a stop while objective gaps remain (an unbuilt or unreached screen, a
 workflow without a working task, a screen below its look or text target) the hook shows the scoreboard and its Next
 line, again after each commit or resume; the first State: DONE that leaves objective gaps open is re-prompted once,
-then accepted. The privacy holds stay hard: the brand hold at a stop and on a DONE write, and the per-commit scrub."""
+then accepted."""
 import json
 import subprocess
 import time
@@ -257,100 +257,9 @@ def test_the_stop_text_fits_the_hook_limit_and_never_carries_the_done_marker(roo
         assert not holds.DONE_RE.search(why) and not holds.NEAR_DONE_RE.search(why)
 
 
-# ---------------------------------------------------------------- the privacy holds stay hard
-def drafted(r, term="Zentrova"):
-    (r / "clone" / "private" / "pd_draft.json").write_text(json.dumps(
-        {term: {"category": "vendors and products", "frames": 12}, "Someone": {"category": "patient names"}}))
-
-
-def test_a_shipped_vendor_name_holds_the_stop_and_names_only_the_place(root, monkeypatch):
-    """The recorded product's name is held in any shipped file, STATUS.md (written last) included."""
-    finished(root)
-    drafted(root)
-    (root / "STATUS.md").write_text("# Status\nBuilt the zentrova clone.\nState: DONE\n")
-    monkeypatch.setattr(holds, "elapsed", lambda root, transcript="": 500.0)
-    why = stop(root)
-    assert why.startswith("bench-clone: not finished: ") and "STATUS.md:2" in why
-    assert "zentrova" not in why.lower() and "Commit first" in why
-
-
-def test_the_brand_hold_comes_before_the_done_acceptance(root):
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("// zentrova\n")
-    (root / "STATUS.md").write_text("# Status\nState: DONE\n")
-    commit(root)
-    why = stop(root)
-    assert "app/b.js:1" in why and REPROMPT not in why and "State: DONE" in (root / "STATUS.md").read_text()
-
-
-def test_the_brand_stop_cap_ignores_line_shifts_and_the_done_refusal_has_its_own_cap_and_no_drop(root):
-    """The Stop block's cap is keyed without line numbers, so an edit that moves the hit does not reset it; the DONE
-    refusal has its own cap (BRANDDONE_CAP: a misdrafted interface word never traps DONE): neither the keep list (it ships) nor a self-certified
-    `#- <term>` drop in clone/private/brands.txt clears a drafted vendor or product term."""
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "a.js").write_text("const x = 'Zentrovanian'; // Someone\n")
-    assert build_hold.vendor_hits(root) == []
-    (root / "app" / "b.js").write_text("title: 'ZENTROVA'\n")
-    assert build_hold.vendor_hits(root) == ["app/b.js:1"]
-    for check, cap in ((build_hold.brand_stop, build_hold.BRAND_CAP), (build_hold.done_refusal, build_hold.BRANDDONE_CAP)):
-        seen = []
-        for n in range(build_hold.BRAND_CAP + 2):
-            (root / "app" / "b.js").write_text("\n" * n + "title: 'ZENTROVA'\n")  # the hit moves down a line each time
-            seen.append(bool(check(root)))
-        want = [n < cap for n in range(build_hold.BRAND_CAP + 2)]
-        assert seen == want, check.__name__
-    (root / "clone" / "carry_over_allow.txt").write_text("Zentrova  # the recorded window title, interface text\n")
-    # the keep list ships: it never clears a brand, and the kept line is itself a shipped hit
-    assert build_hold.vendor_hits(root) == ["app/b.js:5", "clone/carry_over_allow.txt:1"]
-    (root / "clone" / "carry_over_allow.txt").unlink()
-    (root / "clone" / "private" / "brands.txt").write_text("#- Zentrova\n")   # dropped, privately: still a brand
-    assert build_hold.vendor_hits(root) == ["app/b.js:5"]
-
-
-@pytest.mark.parametrize("tool,ti,before", [
-    ("Write", {"file_path": "STATUS.md", "content": "# Status\nState: DONE\n"}, ""),
-    ("Edit", {"file_path": "STATUS.md", "old_string": "BUILDING", "new_string": "DONE"}, "State: BUILDING\n"),
-    ("Edit", {"file_path": "status.md", "old_string": "a", "new_string": "State: DONE"}, "# a\n"),
-    ("MultiEdit", {"file_path": "STATUS.md", "edits": [{"old_string": "BUILDING", "new_string": "DONE"}]},
-     "State: BUILDING\n"),
-    ("Edit", {"file_path": "STATUS.md", "old_string": "State: DONE, except T02", "new_string": "State: DONE"},
-     "State: DONE, except T02\n"),
-])
-def test_a_done_write_is_refused_while_a_shipped_file_holds_a_drafted_vendor_term(root, tool, ti, before):
-    if before:
-        (root / ti["file_path"]).write_text(before)
-    assert look_guard.tool_refusal(tool, ti, str(root), root) is None
-    drafted(root)
-    (root / "app").mkdir(exist_ok=True)
-    (root / "app" / "b.js").write_text("ZENTROVA\n")
-    why = look_guard.tool_refusal(tool, ti, str(root), root)
-    assert why and "app/b.js:1" in why and "zentrova" not in why.lower()
-
-
-@pytest.mark.parametrize("cmd,refused", [
-    ("echo 'State: DONE' >> STATUS.md", True),
-    ("printf 'State: DONE\\n' | tee -a STATUS.md", True),
-    ("python3 -c \"open('STATUS.md','a').write('State: DONE')\"", True),
-    ("sed -i '' 's/BUILDING/DONE/' STATUS.md", True),
-    ("perl -pi -e 's/BUILDING/DONE/' status.md", True),
-    ("grep -n 'State: DONE' STATUS.md", False),  # reading it is fine
-    ("echo hi >> STATUS.md", False),
-    ("sed -i '' 's/T01/T02/' STATUS.md", False),
-])
-def test_a_shell_done_write_is_refused_on_a_brand_hit_too(root, cmd, refused):
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("ZENTROVA\n")
-    assert bool(look_guard.bash_refusal(cmd, str(root), root)) is refused
-
-
+# ---------------------------------------------------------------- DONE writes that are never refused
 def test_a_script_that_stores_state_done_in_app_data_is_not_refused(root):
     """`'state': 'done'` in a python body that never names a state file."""
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("ZENTROVA\n")
     cmd = "python3 -c \"import json; open('data/x.json','w').write(json.dumps({'state': 'done'}))\""
     assert look_guard.bash_refusal(cmd, str(root), root) is None
 
@@ -358,43 +267,7 @@ def test_a_script_that_stores_state_done_in_app_data_is_not_refused(root):
 def test_an_interactive_build_may_write_done(root):
     """The DONE refusal is for solo builds only."""
     (root / "clone" / "config.json").write_text(json.dumps({"build_mode": "interactive"}))
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("ZENTROVA\n")
     assert look_guard.tool_refusal("Write", {"file_path": "NOW.md", "content": "State: DONE\n"}, str(root), root) is None
-
-
-def test_a_vendor_name_in_a_path_counts_and_ignored_files_do_not(root):
-    drafted(root)
-    (root / ".gitignore").write_text("secret/\n")
-    (root / "secret").mkdir()
-    (root / "secret" / "n.md").write_text("Zentrova\n")
-    (root / "public").mkdir()
-    (root / "public" / "zentrova-logo.svg").write_text("<svg/>")
-    assert build_hold.vendor_hits(root) == ["public/zentrova-logo.svg:0"]
-
-
-def test_fixing_one_brand_file_at_a_time_does_not_reset_the_cap_and_the_out_keeps_the_term_out_of_status(root):
-    """The cap is not keyed on the hit files, so a partial fix does not reset it, and the out never tells the model
-    to write the term into STATUS.md, which ships."""
-    drafted(root)
-    (root / "app").mkdir()
-    for i in range(5):
-        (root / "app" / f"f{i}.js").write_text("ZENTROVA\n")
-    seen = []
-    for i in range(5):
-        seen.append(bool(build_hold.brand_stop(root)))
-        (root / "app" / f"f{i}.js").write_text("the portal\n")  # one file fixed per stop
-    assert seen == [True] * build_hold.BRAND_CAP + [False] * (5 - build_hold.BRAND_CAP)
-
-
-def test_the_brand_message_never_asks_to_write_the_term(root):
-    """The out never asks to write the term anywhere (STATUS.md ships; a drop never clears a vendor term)."""
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("ZENTROVA\n")
-    text = build_hold.brand_text(root)
-    assert "nor a `#- <term>` drop" in text and "write it as" not in text
 
 
 def test_the_done_reprompt_says_the_minute_and_to_keep_building_never_to_end_the_turn(root, monkeypatch):
@@ -827,35 +700,6 @@ def test_check_running_tells_a_crawl_from_a_task_check(root):
         p.wait()
 
 
-
-
-@pytest.mark.parametrize("items,want,not_want", [
-    ([{"list": "*", "field": "recs[].dob", "rows": [], "invented_dates": 40, "detail": "x"}],
-     "1 birth/death-date field(s) holding too many invented dates", "list rows that open"),
-    ([{"list": "recs[]", "field": "*", "rows": [1], "stubs": 9},
-      {"list": "*", "field": "recs[].dob", "rows": [], "invented_dates": 40, "detail": "x"}],
-     "Also 1 birth/death-date field(s) hold too many invented dates", None),
-], ids=["pool-only", "stubs-and-pool"])
-def test_the_seed_hold_names_an_invented_date_pool(root, monkeypatch, items, want, not_want):
-    """seed_check's invented-date pool item reaches the DONE hold with its own remedy, not the empty-section text."""
-    monkeypatch.setattr(build_hold, "TASKS_GAP_S", 0)
-    sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    ev = root / "clone" / "evidence"
-    ev.mkdir(parents=True, exist_ok=True)
-    (ev / f"seed-{sha}.json").write_text(json.dumps({"head": sha, "dirty": False, "ordered": True, "open": items}))
-    msg = build_hold.done_refusal(root)
-    assert msg and want in msg and "pool of at most 2" in msg, msg
-    if not_want:
-        assert not_want not in msg
-
-
-def test_the_work_hold_names_a_missing_privacy_reviewer(root, monkeypatch):
-    monkeypatch.setattr(build_hold, "WORK_CAP", WORK_CAP)
-    finished(root)
-    holds.update(root, "agents_run", lambda v: {})
-    assert "no privacy reviewer has read the shipped tree" in build_hold.work_text(root)
-
-
 AGENT = {"id": "a1", "type": "local_agent", "status": "running", "description": "build-g1"}
 
 
@@ -886,13 +730,8 @@ def test_idle_reply_with_no_live_helper_is_still_held(root):
     assert all(stops)
 
 
-@pytest.mark.parametrize("why", ["brand", "finish"])
-def test_idle_reply_never_beats_a_privacy_hold_or_the_finish_clock(root, monkeypatch, why):
+def test_idle_reply_never_beats_the_finish_clock(root, monkeypatch):
     bg = [DEV_SERVER, AGENT]
     assert _stop(root, bg)
-    if why == "brand":
-        monkeypatch.setattr(build_hold, "brand_stop", lambda r, t: "bench-clone: brand held")
-        assert "brand held" in _stop(root, bg)   # the idle reply would have let it through
-    else:
-        monkeypatch.setattr(holds, "past_finish", lambda r, t="": (101.0, 120.0))
-        assert _stop(root, bg)
+    monkeypatch.setattr(holds, "past_finish", lambda r, t="": (101.0, 120.0))
+    assert _stop(root, bg)

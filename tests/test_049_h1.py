@@ -85,7 +85,7 @@ def test_build_unit_with_unbuilt_group_types_and_room_is_held_naming_them(proj):
     out = stop(proj, transcript(proj))
     assert "and 1 more" in out["reason"]
     assert "decide open questions yourself (a recorded screen is the answer; a record or field the seed lacks goes under `seed` in your report with field, screen and frame, while the screen " \
-           "renders the recorded shape; never edit server.py or data/), build these, commit with commit_units.sh, then stop" in out["reason"]
+           "renders the value the frame shows; never edit server.py or data/), build these, commit with commit_units.sh, then stop" in out["reason"]
     assert len(out["reason"]) <= 2000
     assert "bench-clone unit:" not in out["reason"]   # the reason never reads as a unit brief
 

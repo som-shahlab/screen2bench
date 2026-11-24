@@ -39,6 +39,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -48,6 +49,13 @@ from urllib.parse import urlsplit
 # queued, and screens an agent could reach read as unreached. The walk runs in the foreground; WALL_S
 # bounds it.
 MAX_PAGES = 400
+# A walk whose server or browser died part-way is a partial walk, read like a timed one: a page it could not open is
+# not walked, never unreachable (c22 PA and DME: a server restarted mid-walk logged 32 and 43 pages "did not open", and
+# their types were held as unbuilt until the next walk). LOST_RUN failed opens in a row with the server up are checked
+# against / before the walk is called lost.
+LOST = "server lost:"
+PARTIAL = ("time limit:", LOST)
+LOST_RUN = 3
 # an agent sees what the first 1280x720 screen shows: any row there counts, not only the first 3
 TEXT_CAP = 20000  # characters of page text kept per walk state
 BODY_TEXT = "() => document.body ? document.body.innerText : ''"
@@ -330,6 +338,25 @@ def workflow_ids(root: Path) -> set[str]:
     return {s["id"] for s in screens_of(root) if wf & set(s["seen_in"])}
 
 
+def lost(base: str, page, fails: int) -> str:
+    """Why the walk cannot go on, or "": the server stopped answering /__bench/health, or LOST_RUN pages in a row
+    failed and / no longer opens either (the browser died)."""
+    try:
+        urllib.request.urlopen(base + "/__bench/health", timeout=5).read()
+    except urllib.error.HTTPError:
+        pass  # it answered: up
+    except OSError:
+        return f"the server at {base} stopped answering /__bench/health (stopped or restarted mid-walk)"
+    if fails < LOST_RUN:
+        return ""
+    try:
+        page.goto(base + "/", timeout=15000)
+        page.evaluate("1")
+    except Exception as e:  # noqa: BLE001 - a browser that cannot open / any more walks nothing
+        return f"{fails} pages in a row did not open and neither does / ({type(e).__name__}: the browser failed)"
+    return ""
+
+
 def reset(base: str) -> None:
     try:
         req = urllib.request.Request(base + "/__bench/reset", data=json.dumps({"task_id": None, "seed": 0}).encode(),
@@ -580,7 +607,7 @@ def crawl(base: str, routes: list[str] = (), fills: dict[str, str] | None = None
         for a, b in edges:
             if a in below and b not in below and b not in inview:
                 below[b], grew = below[a], True
-    if queue and not any(ln.startswith("time limit:") for ln in log):
+    if queue and not any(ln.startswith(PARTIAL) for ln in log):
         log.append(f"page limit: MAX_PAGES={MAX_PAGES} pages explored; {len(queue)} queued page(s) never opened, so "
                    f"links only they carry were not followed: " + ", ".join(norm(u) for u in queue))  # all of them
     reset(base)
@@ -703,8 +730,8 @@ def recorded_fold(root: Path | None, sid: str, label: str, preds: list[str] | No
     there is no label. The entry's screen is each screen the steps show just before `sid` opens
     (clone/private/steps/*.md); only when the steps give none, each listed screen of the page holding the clone's
     control (`preds`). A match: every word of the label occurs in one recorded ui item (kind "ui", never data) of at
-    most LOOSE_EXTRA words more, in any order (the privacy path rewords brand-bearing labels, so the exact phrase
-    misses); case and punctuation are dropped, digits only when the label has none ("Step 2" never matches
+    most LOOSE_EXTRA words more, in any order (a built label may word the recorded one a little differently, so the exact
+    phrase misses); case and punctuation are dropped, digits only when the label has none ("Step 2" never matches
     "Step 1"). A label of one word, or of COMMON_UI words only, matches only an item whose whole text is that label.
     A match on a scrolled frame never counts as above: the user scrolled to it."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1152,7 +1179,7 @@ def _explore(base, page, seen, queue, wanted, shapes, done, fills, log, routes, 
     states = [] if states is None else states
     agent_edges = set() if agent_edges is None else agent_edges
     decoys = {} if decoys is None else decoys
-    explored, judged, tried = 0, set(), set()
+    explored, judged, tried, nfail = 0, set(), set(), 0
     budget = [(until - time.time()) / 4]  # reveals spend at most a quarter of the wall time, counted in seconds
     while queue and explored < MAX_PAGES:
         if time.time() > until:
@@ -1172,7 +1199,13 @@ def _explore(base, page, seen, queue, wanted, shapes, done, fills, log, routes, 
             states.append({"shape": shape(url), "kind": "page", "text": text0[:TEXT_CAP]})
         except Exception as e:  # noqa: BLE001 - a page that fails to load reaches nothing
             log.append(f"page {explored} {norm(url)}: did not open ({type(e).__name__})")
+            nfail += 1
+            if why := lost(base, page, nfail):
+                log.append(f"{LOST} stopped after {explored - nfail} page(s); {why}; {len(queue) + nfail} page(s) "
+                           "not walked")
+                return
             continue
+        nfail = 0
         labs = page.evaluate(LABS, "data-reach")
         keys0 = page.evaluate(SIGS, "data-reach")
 
@@ -1390,7 +1423,43 @@ def main(argv=None) -> int:
     try:
         return _main(root, base, a)
     finally:
+        if OWN:
+            import walk_golden  # noqa: PLC0415
+            walk_golden._stop_servers(OWN)
         lock.close()
+
+
+OWN: list = []   # the walk's own server process(es), stopped on every exit (signal handler included)
+
+
+def own_server(root: Path, base: str) -> tuple[str, list]:
+    """(url, processes) of a server of the walk's own, started from the working tree on a free port the way check_tasks
+    starts its replay servers, so a build that restarts its server mid-walk cannot cut the walk (c22 PA: the lead
+    restarted the server it shared with a running walk); (base, []) when none starts, and the walk uses --base-url."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "verify-benchmark" / "scripts"))
+    t0 = time.time()
+    try:
+        import subprocess  # noqa: PLC0415
+        import walk_golden  # noqa: PLC0415
+        walk_golden.stop_on_signal()   # SIGTERM/SIGHUP stop the server too (check_tasks does the same)
+        cfg = {**walk_golden.load_config(root), "base_url": base}
+        sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        urls, procs, why, _ = walk_golden._spawn_servers(root, cfg, 1, lambda m: None, sha=sha or None)
+        OWN.extend(procs)
+    except BaseException as e:  # noqa: BLE001 - no config or no server command: walk the given server
+        try:
+            import walk_golden  # noqa: PLC0415
+            walk_golden._stop_servers(list(walk_golden._LIVE))
+        except Exception:  # noqa: BLE001
+            pass
+        if not isinstance(e, Exception):
+            raise
+        urls, procs, why = [], [], f"{type(e).__name__}: {str(e)[:120]}"
+    if urls:
+        print(f"reach: walking a server of its own at {urls[0]} (started from the working tree)", flush=True)
+        return urls[0], procs
+    print(f"reach: no server of its own ({why}; {time.time() - t0:.0f} s); walking {base}", flush=True)
+    return base, procs
 
 
 LOCK = ("clone", "private", "reach.lock")
@@ -1434,7 +1503,7 @@ def single_flight(root: Path, wait: bool = True):
     return fh
 
 
-def _main(root: Path, base: str, a) -> int:
+def _main(root: Path, base: str, a, walk_base: str | None = None) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import same_run  # noqa: PLC0415
     # the tasks are read only for the text their golden paths type (golden_fills, keyed instead) and the
@@ -1450,10 +1519,11 @@ def _main(root: Path, base: str, a) -> int:
         return int(d["rc"])
     out: list[str] = []
     crawl_log: list[str] = []
+    walk_base = walk_base or own_server(root, base)[0]   # started only when the walk runs (a reused result starts none)
     try:
         FIX_FIRST.clear()
-        rc = _check(root, base, out, crawl_log, a.timeout)
-        if crawl_log and not any(ln.startswith(("reach stopped", "walk stopped")) for ln in crawl_log):  # whole
+        rc = _check(root, walk_base, out, crawl_log, a.timeout)
+        if crawl_log and not any(ln.startswith(("reach stopped", "walk stopped", LOST)) for ln in crawl_log):  # whole
             timed = any(ln.startswith("time limit:") for ln in crawl_log)
             same_run.save(root, "reach", k, rc, out, built=_built_doc(root), fix_first=FIX_FIRST[0] if FIX_FIRST else "",
                           **({"timed": a.timeout} if timed else {}))
@@ -1605,7 +1675,7 @@ def _check(root: Path, base: str, out: list[str], crawl_log: list[str], wall_s: 
     seen = crawl(base, [route for _, route in rows], golden_fills(root), crawl_log, inview, below, decoys,
                  max(wall_s - (time.time() - t0), ROUTE_S), states)
     vis_edges = list(VIS_EDGES)
-    timed = next((ln for ln in crawl_log if ln.startswith("time limit:")), "")
+    timed = next((ln for ln in crawl_log if ln.startswith(PARTIAL)), "")
     # a screen that is a state of its listed route (an in-page tab, a wizard step) is judged at its best:
     # the direct render or any state the walk drew at that route's shape
     at = {sid: shape(base + r) for sid, r in rows}
@@ -1622,8 +1692,9 @@ def _check(root: Path, base: str, out: list[str], crawl_log: list[str], wall_s: 
     for t, v in types.items():
         if not set(v["screens"]) & reached:
             if timed and set(v["screens"]) & listed_ids:  # not walked is not unreachable
-                say(f"WARN type {t} ({', '.join(v['screens'])}) not walked (time): the walk stopped after "
-                    f"{wall_s:.0f}s before reaching it")
+                say(f"WARN type {t} ({', '.join(v['screens'])}) not walked (time): the walk stopped "
+                    + (f"after {wall_s:.0f}s" if timed.startswith("time limit:") else "when its server or browser failed")
+                    + " before reaching it")
                 continue
             red = True
             how = ("has no line in clone/trace/screens.md" if not set(v["screens"]) & listed_ids else
@@ -1680,9 +1751,14 @@ def _check(root: Path, base: str, out: list[str], crawl_log: list[str], wall_s: 
     if timed:
         n = re.search(r"stopped after (\d+) page", timed)
         pages = n.group(1) if n else "?"
-        say(f"WARN reach timed out after {pages} page{'' if pages == '1' else 's'}: results cover only those pages. "
-            f"Give the next reach run (at the next stage's end, when the check pace allows) --timeout 600, in the "
-            f"background (Bash run_in_background: true), and keep building")
+        if timed.startswith(LOST):
+            say(f"WARN reach walk cut after {pages} page{'' if pages == '1' else 's'}: its server or browser failed, so "
+                "results cover only those pages and nothing it did not open counts as unreached. Run reach again in "
+                "the background (Bash run_in_background: true) and keep building")
+        else:
+            say(f"WARN reach timed out after {pages} page{'' if pages == '1' else 's'}: results cover only those pages. "
+                f"Give the next reach run (at the next stage's end, when the check pace allows) --timeout 600, in the "
+                f"background (Bash run_in_background: true), and keep building")
         say(f"WARN {timed} (--timeout {wall_s:.0f}s)")  # whole lines
     if any(ln.startswith("page limit:") for ln in crawl_log):
         say(f"WARN {next(ln for ln in crawl_log if ln.startswith('page limit:'))}")

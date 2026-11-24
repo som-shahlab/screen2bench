@@ -5,7 +5,7 @@ recorded frame, in numbers, label by label. Model-free, deterministic, seconds.
 For every clone/trace/screens.md row (`sNNN | /route | description`) the screen's first key frame (its packet,
 clone/private/packets/<sid>/packet.json "key_frames"[0]) is compared with the route rendered at the project's viewport
 (clone/config.json, default 1280x720) after POST /__bench/reset. Anchors are the recorded interface labels of that
-frame (packet checklist items of kind "ui": no digits, no personal-data term, at most 6 words, never printed when
+frame (packet checklist items of kind "ui": no digits, no record value, at most 6 words, never printed when
 they hold one) that the render shows as the exact text of one visible element (case and punctuation ignored).
 Both sides are measured with the same pixel reader (`measure`): background = the commonest colour of a thin ring
 around the text box, text colour = the median of the 30% of in-box pixels farthest from it, text height = the rows
@@ -189,10 +189,10 @@ def trimmed(s: str) -> list[str]:
     return [x for x in dict.fromkeys(out) if x]
 
 
-def label_ok(text: str, private: list[str]) -> bool:
-    from text_coverage import holds_private, worded  # noqa: PLC0415
-    return (not re.search(r"\d", text) and "<PD>" not in text and worded(text)
-            and len(norm(text).split()) <= MAX_WORDS and not holds_private(text, private))
+def label_ok(text: str, terms: list[str]) -> bool:
+    from text_coverage import holds_record, worded  # noqa: PLC0415
+    return (not re.search(r"\d", text) and worded(text)
+            and len(norm(text).split()) <= MAX_WORDS and not holds_record(text, terms))
 
 
 def rows_of(lines: list[tuple[str, tuple]]) -> list[list[tuple[str, tuple]]]:
@@ -408,7 +408,7 @@ def frame_lines(root: Path, frame_id: str, path: Path) -> list[tuple[str, tuple]
 
 def ui_texts(root: Path) -> set[str]:
     """Every recorded interface label of the project (packet checklist items of kind "ui", normalised): the only OCR
-    lines this check reads as labels or prints. Personal data is masked out of them by prep."""
+    lines this check reads as labels or prints. Record values (record_terms) are excluded from them."""
     out = set()
     for p in (root / "clone" / "private" / "packets").glob("*/packet.json"):
         try:
@@ -418,13 +418,13 @@ def ui_texts(root: Path) -> set[str]:
     return out
 
 
-def state_labels(root: Path, pk: dict, frame: dict, private: list[str], ui: set[str]) -> list[dict]:
+def state_labels(root: Path, pk: dict, frame: dict, terms: list[str], ui: set[str]) -> list[dict]:
     """The frame's labels with boxes: its OCR lines (prep's cache) that are recorded interface labels; else its own
     checklist items (the checklist lists a text once per screen, so a later key frame lacks the shared ones)."""
     lines = frame_lines(root, frame["frame"], root / frame["path"])
-    labs = [{"text": t, "box": list(b)} for t, b in lines if norm(t) in ui and label_ok(t, private)]
+    labs = [{"text": t, "box": list(b)} for t, b in lines if norm(t) in ui and label_ok(t, terms)]
     return labs or [{"text": c["text"], "box": c["box"]} for c in pk.get("checklist", [])
-                    if c.get("frame") == frame["frame"] and c.get("kind") == "ui" and label_ok(c["text"], private)]
+                    if c.get("frame") == frame["frame"] and c.get("kind") == "ui" and label_ok(c["text"], terms)]
 
 
 def hexc(c) -> str:
@@ -436,11 +436,11 @@ def frame_tokens(root: Path, sids: list[str] | None = None) -> dict[str, list[di
     brief to print before a screen is built: {sid: [{"label", "text", "background", "font_px", "ink_px", "line_px",
     "box"}]}, biggest text box first. Colours are what the recording shows (thin coloured text reads a little paler
     than its CSS colour after video compression); font_px = ink height x FONT_PER_INK, the CSS font-size that renders
-    that ink height; line_px = the OCR line box height. Labels with personal data never appear (label_ok)."""
+    that ink height; line_px = the OCR line box height. Labels holding a record value never appear (label_ok)."""
     import numpy as np
     from PIL import Image
-    from text_coverage import private_terms  # noqa: PLC0415
-    private, ui, out = private_terms(root), ui_texts(root), {}
+    from text_coverage import record_terms  # noqa: PLC0415
+    terms, ui, out = record_terms(root), ui_texts(root), {}
     for pf in sorted((root / "clone" / "private" / "packets").glob("*/packet.json")):
         sid = pf.parent.name
         if sids and sid not in sids:
@@ -454,7 +454,7 @@ def frame_tokens(root: Path, sids: list[str] | None = None) -> dict[str, list[di
         except OSError:
             continue
         rows = []
-        for lb in state_labels(root, pk, kf, private, ui):
+        for lb in state_labels(root, pk, kf, terms, ui):
             m = measure(arr, lb["box"])
             if m is None:
                 continue
@@ -578,7 +578,7 @@ def table_findings(lines, is_label, present, empty: list[dict], shift=(0.0, 0.0)
 
 
 def run_screen(browser, root: Path, base: str, sid: str, route: str, frame_rel: str, frame_id: str, labels,
-               vw: int, vh: int, fills: dict, out_dir: Path, private: list[str], lines=None) -> tuple[dict, dict]:
+               vw: int, vh: int, fills: dict, out_dir: Path, terms: list[str], lines=None) -> tuple[dict, dict]:
     import numpy as np
     from PIL import Image
     fpath = root / frame_rel
@@ -610,7 +610,7 @@ def run_screen(browser, root: Path, base: str, sid: str, route: str, frame_rel: 
     meas = [r for r in rows if "rec" in r]
     shift = ((sorted(r["clone"]["c"][0] - r["rec"]["c"][0] for r in meas)[len(meas) // 2],
               sorted(r["clone"]["c"][1] - r["rec"]["c"][1] for r in meas)[len(meas) // 2]) if meas else (0.0, 0.0))
-    tabs = table_findings(lines, lambda t: label_ok(t, private),
+    tabs = table_findings(lines, lambda t: label_ok(t, terms),
                           lambda h: any(f" {a} " in hay for a in trimmed(h)), facts["empty"], shift)
     return {"id": sid, "route": route, "frame": frame_rel, "rows": rows, "tables": tabs, "score": score(rows),
             "layout": layout_lines(rows)}, facts
@@ -738,8 +738,8 @@ def main(argv=None) -> int:
         cfg = {}
     vw, vh = (int(x) for x in (cfg.get("viewport") or [1280, 720]))
     from reach import golden_fills  # noqa: PLC0415
-    from text_coverage import private_terms  # noqa: PLC0415
-    private, fills, ui = private_terms(root), golden_fills(root), ui_texts(root)
+    from text_coverage import record_terms  # noqa: PLC0415
+    terms, fills, ui = record_terms(root), golden_fills(root), ui_texts(root)
     items = screens(root)
     if a.screen:
         items = [it for it in items if it[0] in set(a.screen)]
@@ -763,9 +763,9 @@ def main(argv=None) -> int:
                     continue
                 kf = pk["key_frames"][0]
                 try:
-                    own_labs = state_labels(root, pk, kf, private, ui)
+                    own_labs = state_labels(root, pk, kf, terms, ui)
                     res, facts = run_screen(browser, root, base, sid, route, kf["path"], kf["frame"], own_labs,
-                                            vw, vh, fills, out_dir, private)
+                                            vw, vh, fills, out_dir, terms)
                 except Exception as e:  # noqa: BLE001 - one screen that will not open is reported, not fatal
                     skipped.append(f"{sid}: {type(e).__name__}: {str(e).splitlines()[0][:100]}")
                     continue
@@ -778,7 +778,7 @@ def main(argv=None) -> int:
                     fr = next((k for k in pk["key_frames"] if k["path"] == st["key_frame"]), None)
                     if fr is None or fr["frame"] == kf["frame"] or not links:
                         continue
-                    labs = state_labels(root, pk, fr, private, ui)
+                    labs = state_labels(root, pk, fr, terms, ui)
                     alls = list(dict.fromkeys(norm(lb["text"]) for lb in labs))
                     distinct = [x for x in alls if x not in own]
                     here = f" {facts['text']} "
@@ -799,7 +799,7 @@ def main(argv=None) -> int:
                     if best:
                         try:
                             r2, _ = run_screen(browser, root, base, st["id"], best, fr["path"], fr["frame"], labs,
-                                               vw, vh, fills, out_dir, private)
+                                               vw, vh, fills, out_dir, terms)
                             r2["state_of"] = sid
                             results.append(r2)
                         except Exception as e:  # noqa: BLE001

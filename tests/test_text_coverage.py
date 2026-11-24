@@ -26,27 +26,26 @@ def test_missing_strings_are_listed_per_screen_and_junk_data_and_plugin_tools_do
     assert WARN_BELOW == 0.7 and res["coverage"] >= WARN_BELOW  # the bar stays at 0.7: a higher one pulls builds toward the metric
 
 
-def test_a_string_holding_an_active_draft_term_is_never_asked_for_but_a_review_term_is(tmp_path):
+def test_a_string_holding_a_record_term_is_never_asked_for_but_a_review_term_is(tmp_path):
     root = tmp_path / "p"
     (root / "clone" / "private" / "packets" / "s001").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    (root / "clone" / "private" / "pd_draft.json").write_text(json.dumps({
+    (root / "clone" / "private" / "record_terms.json").write_text(json.dumps({
         "Quorvex Health": {"category": "organisations", "review": False},
-        "Preferred Reference": {"category": "organisations", "review": True}}))  # a label the scrub kept
+        "Preferred Reference": {"category": "organisations", "review": True}}))  # a label prep marked for review
     (root / "clone" / "private" / "packets" / "s001" / "packet.json").write_text(json.dumps({"checklist": [
         {"kind": "ui", "text": t} for t in ("QUORVEX HEALTH Portal", "Preferred Reference", "Fax Queue")]}))
     res = coverage(root, root / "clone" / "private" / "packets")
     assert res["screens"]["s001"] == {"total": 2, "missing": ["Preferred Reference", "Fax Queue"]}
 
 
-def test_the_brief_never_lists_a_string_holding_a_confirmed_or_draft_term_as_text_to_copy(tmp_path):
+def test_the_brief_never_lists_a_string_holding_a_record_term_as_interface_text_to_copy(tmp_path):
     """review_021_diff: brief.py wrote the same strings into brief/T*.md as exact text to copy (critics read them)."""
     import brief
     root = tmp_path / "p"
     (root / "clone" / "private" / "packets" / "s001").mkdir(parents=True)
-    (root / "clone" / "config.json").write_text(json.dumps({"personal_data_file": "clone/personal_data.txt"}))
-    (root / "clone" / "personal_data.txt").write_text("# confirmed\nVelmora Clinic\n")
-    (root / "clone" / "private" / "pd_draft.json").write_text(json.dumps({"Quorvex Health": {"review": False}}))
+    (root / "clone" / "private" / "record_terms.json").write_text(json.dumps(
+        {"Quorvex Health": {"review": False}, "Velmora Clinic": {"category": "organisations", "review": False}}))
     (root / "clone" / "private" / "packets" / "s001" / "packet.json").write_text(json.dumps({"id": "s001", "checklist": [
         {"kind": "ui", "text": t} for t in ("Quorvex Health Portal", "VELMORA CLINIC", "Fax Queue")]}))
     assert brief.screens_of(root)[0]["ui"] == ["Fax Queue"]

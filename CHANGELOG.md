@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.59.1
+
+0.59.0 with three checks fixed to report what is true; no builder instruction changes. Found by auditing live builds of
+0.59.0, whose reach walks, type strings and parameter routes reported working screens as missing.
+
+- `reach.py` walks a server of its own, started from the working tree (the `--base-url` server when none starts), so a
+  restart of the build's server cannot cut the walk. A walk whose server or browser dies part-way is a partial walk
+  (`server lost:`), read like a timed one, and is not reused; the scoreboard reads `server lost:` as a cut walk.
+- `holds.type_strings` reads the brief's measured labels whole, so the colour text between two labels is no longer a
+  required string. A label with an apostrophe is read whole; one over 60 characters is a body line and is not required.
+- `compare_sheet.py` reads `/__bench/state` with the `X-Bench: 1` header the server requires, so `:param` routes resolve
+  to seeded records.
+
+## 0.59.0
+
+0.56.0's behaviour (development 0.53.20, the tree the paper's final round froze) with the personal-data hiding removed:
+recorded values ship verbatim. 0.57 and 0.58 were development versions and were never released.
+
+Deliberate behaviour changes: the DONE hold reads the gates result (server, check_env, ship) where it read the privacy
+gate; "data value" is no longer a critic close reason; the privacy-reviewer item and its DONE reason are gone; screen
+segmentation compares values as one token.
+
+Removed:
+- Replacement data: `surrogates.py` (surrogate map, alias map, date shifts, Safe Harbor rules, org and brand pools),
+  `scrub.py` (recorded values swapped at every commit, the project date shift) and `privacy_fix.py`. The spare people
+  for rows no recording shows stay, unchanged, in `extra_rows.py` (`clone/private/spare_people.json`), listed after the
+  recorded people as `extra row:`.
+- Scans: `deid_scan.py` term and fuzzy matching, `carry_over.py`, `brand_scan.py` (+ `brands.txt`) and
+  `served_scan.py`, with their harvesters and word lists moved unchanged to `words.py`.
+- The `privacy_gate` step and `privacy_gate.sh`. The hard gate is now `ship` (`ship_check.sh PROJECT [--fast]`, same
+  output and log format, `clone/evidence/ship-<HEAD>.log`): a tracked never-ship path, an image identical to a
+  recording frame, and 0.56.0's secrets scan (tree and history), all three kept from 0.56.0.
+- The personal-data file, `real_people`, the pd draft (`pd_draft.txt`; prep's done marker is now
+  `clone/private/packets/index.json`) and masked packets (`<PD>`); prep writes `clone/private/record_terms.json`, which
+  the interface-text checks still exclude, as before; quick_prepare's intake-config fold.
+- The commit hooks' scrub, term scan and carry_over; the pre-commit and commit-msg hooks keep only 0.56.0's `sk-ant-`
+  key refusal.
+- The brand and orgword holds, the privacy DONE hold (replaced in its slot by the gates-on-HEAD hold), the privacy
+  guide, the pd-draft guard, the seed check's invented-date pool, the subagent pool text and the shell unit's privacy
+  scans.
+- The `phi-reviewer` agent, its fan-out brief, the `--privacy` unit and the worklist reviewer item.
+- Every instruction to hide, invent, mask, shift, alias or neutralise a recorded value (the neutral logo wordmark,
+  document bodies written new, first-screen identifying values invented, port goals through the alias map, STATUS.md
+  without names). Each now reads: copy every recorded value exactly as the frame shows it; invent only rows that no
+  recording shows; extra rows go after the recorded rows.
+- The critics' "data value" close reason: a recorded value the clone shows differently is now a fidelity item (rows
+  added after the recorded ones and task-seeded records are not defects).
+- The plugin and marketplace descriptions drop "de-identified".
+- Requirements: poppler (`pdftotext`, `pdftoppm`) is no longer needed. Without an OCR engine, recording processing
+  and the text and fidelity checks stop with an error.
+
 ## 0.56.2
 
 Documentation, metadata, CI and two tests only; behaviour is identical to 0.56.0.

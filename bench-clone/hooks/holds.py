@@ -149,7 +149,7 @@ def bump(root: Path, key: str) -> int:
     return update(root, key, lambda v: (v if isinstance(v, int) else 0) + 1)
 
 
-REVIEW_AGENTS = ("critic", "verifier", "phi-reviewer", "task-critic")
+REVIEW_AGENTS = ("critic", "verifier", "task-critic")
 
 
 def note_agent(root: Path, kind: str) -> None:
@@ -502,7 +502,7 @@ def finish_text(m: float, b: float, root: Path | None = None) -> str:
             "reach walk of the final app tree; keep closing out while they run; "
             + "2 the hard "
             f"gates GREEN, in the foreground with the Bash timeout at 600000: python3 {_S}/gates.py . (the server "
-            "starts and resets, no recorded personal data or brand ships); fix only what it reds; 2b the task check "
+            "starts and resets, no local-only file, pasted frame or secret ships); fix only what it reds; 2b the task check "
             f"GREEN on HEAD: python3 {_V}/check_tasks.py (each created task its whole recorded workflow, "
             "every value a task types or picks shown in its goal or on a screen before the step); fix what it reds in the "
             "task, a wrong run that passes first (V4 wrong input, V4c wrong record or twin control, V5 missing step: add "
@@ -511,7 +511,7 @@ def finish_text(m: float, b: float, root: Path | None = None) -> str:
             "run's last minutes (the refusal names the spend and minute where it lifts) DONE waits for that check to "
             "be GREEN, so spend the close-out fixing the tasks; 3 write "
             "`State: DONE` as a line of its own in STATUS.md, then `Complete: no` with the types still open (name the open "
-            "privacy or brand item there) on the next line "
+            "gates item there) on the next line "
             "if Done does not hold, and the rest under Open questions. Here State: DONE records that the build is closed "
             "out (committed, the two hard gates GREEN, nothing more this run), not that Done holds; the Complete line "
             "keeps the record true. Why: a build with no State: DONE line when time runs out ships as unfinished, "
@@ -638,13 +638,23 @@ def type_status(root: Path, types) -> dict[str, str]:
 _QUOTED = re.compile(r"'([^'\n]{4,60})'")
 
 
+# brief.py's measured labels: `'<label>' #rrggbb on #rrggbb Npx`, joined by "; ". Read whole, so a label over 60
+# characters or one holding an apostrophe never pairs the quote that closes it with the next label's opening quote
+# (c22 PA T18: every "string" was the colour text between two long recorded letter lines, which no app holds).
+_LABEL = re.compile(r"(?:(?<=: )|(?<=; ))'((?:(?!' #)[^\n])+?)' #[0-9a-fA-F]{6} on #[0-9a-fA-F]{6} [\d.]+px")
+
+
 def type_strings(root: Path, t: str) -> list[str]:
-    """The type's recorded interface strings (quoted in clone/private/brief/<t>.md), lower-cased; [] without the file."""
+    """The type's recorded interface strings (quoted in clone/private/brief/<t>.md), lower-cased; [] without the file.
+    A measured label counts at 4-60 characters, as any quoted string does; a longer one is a body line the seed holds."""
     f = root / "clone" / "private" / "brief" / f"{t}.md"
     try:
-        return sorted({m.lower() for m in _QUOTED.findall(f.read_text(errors="replace")) if "<" not in m})
+        text = f.read_text(errors="replace")
     except OSError:
         return []
+    labels = [m for m in _LABEL.findall(text) if 4 <= len(m) <= 60]
+    rest = _QUOTED.findall(_LABEL.sub("", text))
+    return sorted({m.lower() for m in labels + rest if "<" not in m})
 
 
 def app_text(root: Path) -> str:

@@ -120,3 +120,16 @@ Every change from 0.53.0 to 0.56.0 was also designed after seeing scored builds 
 apps. The paper's results come from builds of the tree that 0.56.0 matches, so they are in-sample for this version
 too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
 these changes read.
+
+## 0.59.0 and 0.59.1
+0.59.0 removes the personal-data hiding (replacement data, the personal-data scans and holds, the `phi-reviewer`
+agent, including the privacy-reviewer items of the 0.51.3 rounds above) and makes the four behaviour changes
+CHANGELOG.md lists for it. Nothing in it was chosen from scored results. 0.59.1's three fixes (reach's own server, the brief's label parsing, the state header in
+`compare_sheet.py`) were found by reading the check logs of two development builds on the prior authorization and DME
+apps, not from scores; each fix reads only the clone, its briefs and its seeded state.
+
+The scored builds of 0.59.1 (Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5, medium effort, on the same three apps) ran the
+frozen tree `plugin-c23-0591-frozen` (development commit 7e07adb). It matches this release's `bench-clone/` file for
+file: the same 126 files; every Python file is equal by AST once comments, docstrings and the `pass` lines that stand in
+for some docstrings in the frozen copy are removed, and every other file (skills, agents, hooks.json) is byte for byte
+equal except `bench-clone/README.md` and the `homepage` and `repository` fields of `plugin.json`.

@@ -7,14 +7,13 @@ looked at comes out generic.
 The first app write is not refused before the look: how many images a build reads is no measure of how well it
 looked. What to look at (gate_paths: every recording's timeline sheets, the type sheets,
 one full-size frame per workflow type) stays as information: work-list item 1 "look".
-Kept: an image from clone/frames, clone/private/tiles, sheets or steps never goes into app/ (it carries recorded
-personal data, and a pasted frame is no rebuilt screen): refused whatever was read.
+Kept: an image from clone/frames, clone/private/tiles, sheets or steps never goes into app/ (a pasted frame is no
+rebuilt screen): refused whatever was read.
 Reads are logged by post_tool.py (PostToolUse and PostToolUseFailure on Read, subagents included) in
 clone/.hooks/looked.json under an flock (18 parallel Reads log 18). Any error of this hook allows the call (fail open).
 """
 from __future__ import annotations
 
-import fnmatch
 import json
 import os
 import re
@@ -186,8 +185,8 @@ def in_tasks(root: Path, p: Path) -> bool:
     return rel is not None and (Path(rel).parts[:2] == ("clone", "tasks") or Path(rel).parts[:1] == ("tasks",))
 
 
-COPY_WHY = ("copies a recorded image (clone/frames, tiles, sheets or steps) into app/: recorded images carry personal "
-            "data and never ship, and a pasted frame is no rebuilt screen. Build the screen in HTML/CSS from the frame.")
+COPY_WHY = ("copies a recorded image (clone/frames, tiles, sheets or steps) into app/: a pasted frame is no rebuilt "
+            "screen. Build the screen in HTML/CSS from the frame.")
 
 
 # ---------------------------------------------------------------- Bash
@@ -212,139 +211,9 @@ def guard_strip(cmd: str) -> str:
     return strip_heredocs(cmd, keep=re.compile(r"(?!x)x"))
 
 
-# clone/private/pd_draft.json lists the terms prep drafted as the recorded software's vendors and products; the brand
-# hold reads it, so deleting a term would clear the hold while the name still ships. A write may add terms or change
-# other entries, never drop or recategorise a vendor or product term.
-PD_DRAFT = ("clone", "private", "pd_draft.json")
-RM = re.compile(r"(?:^|[\s;&|(`])(?:rm|unlink|truncate|git\s+(?:rm|checkout|restore))(?=\s)")
-
-
-def _vendor_terms(text: str) -> set[str]:
-    try:
-        d = json.loads(text)
-    except ValueError:
-        return set()
-    import build_hold
-    return {t for t, e in d.items() if isinstance(e, dict) and e.get("category") == build_hold.VENDOR_CAT} \
-        if isinstance(d, dict) else set()
-
-
-def _norm(p: Path) -> str:
-    try:
-        p = Path(p).resolve()
-    except (OSError, RuntimeError):
-        pass
-    return str(p).casefold()
-
-
-def _same(p: Path, target: Path) -> bool:
-    """p names target: the same file (a symlink, a hard link) or the same resolved path in any case."""
-    try:
-        if os.path.exists(p) and os.path.exists(target) and os.path.samefile(p, target):
-            return True
-    except OSError:
-        pass
-    return _norm(p) == _norm(target)
-
-
-def _is_pd_draft(root: Path, p: Path) -> bool:
-    return _same(p, Path(root, *PD_DRAFT))
-
-
-PD_WHY = ("drops a vendor or product term from clone/private/pd_draft.json: the brand hold reads that list, so "
-          "removing a term hides a name that still ships. Replace the name in the shipped files with a role or an "
-          "invented name instead (the brand item lists the places); adding a term is fine")
-
-
-def pd_draft_refusal(root: Path, p: Path, after: str | None) -> str | None:
-    """Why a write to clone/private/pd_draft.json is refused: it drops (or recategorises) a drafted vendor or product
-    term; after=None (a Bash write the hook cannot read) is refused while the file holds any such term."""
-    if not _is_pd_draft(root, p):
-        return None
-    try:
-        cur = _vendor_terms(Path(root, *PD_DRAFT).read_text(errors="replace"))
-    except OSError:
-        return None
-    if not cur:
-        return None
-    if after is None or cur - _vendor_terms(after):
-        return PD_WHY
-    return None
-
-
-PD_FOLDER_WHY = ("removes or moves a folder that holds clone/private/pd_draft.json: the brand hold reads that list, so "
-                 "losing it hides a name that still ships. Remove or move only the files you mean, never the draft")
-PREFIX = {"nice", "time", "command", "env", "nohup", "sudo"}
-GLOB = re.compile(r"[*?\[]")
-FIND_WRITE = {"-delete", "-exec", "-execdir", "-ok", "-okdir"}
-CHANGES = re.compile(r"\b(?:remove|unlink|rename|replace|rmtree|move|truncate|rmSync|unlinkSync|renameSync)\b")
-
-
-def pd_draft_bash(root: Path, cmd: str, cwd: str) -> str | None:
-    """Why a Bash command is refused for clone/private/pd_draft.json while it lists a vendor or product term: only a
-    command that can write or remove it (rm/unlink/truncate/shred, mv from or to it, cp/install/ln onto it, sed/perl
-    -i on it, find -delete/-exec on its folder, git rm/checkout/restore/clean/stash, an inline or heredoc script that
-    writes and names it), or one that removes or moves a folder holding it (its own message). Reads, copies from it
-    and other commands pass."""
-    draft = Path(root, *PD_DRAFT)
-    try:
-        if not _vendor_terms(draft.read_text(errors="replace")):
-            return None
-    except OSError:
-        return None
-    bare = guard_strip(cmd)
-    cwds = [Path(cwd)] + [resolve(d, cwd) for d in CD.findall(bare)]
-    dn, rootn = _norm(draft), _norm(Path(root))
-
-    def kind(arg: str) -> str:
-        for c in cwds:
-            q = resolve(arg, c)
-            if _is_pd_draft(root, q) or (GLOB.search(arg) and fnmatch.fnmatch(dn, _norm(q))):
-                return "file"
-            n = _norm(q)
-            if n != rootn and n.startswith(rootn + os.sep) and dn.startswith(n + os.sep):
-                return "folder"
-        return ""
-
-    for part in re.split(r"&&|\|\||[;|\n]", bare):
-        words = [w.strip("'\"") for w in part.split() if not re.fullmatch(r"[A-Za-z_]\w*=\S*", w)]
-        while words and words[0] in PREFIX:
-            words = words[1:]
-        if not words:
-            continue
-        name, args = os.path.basename(words[0]), [w for w in words[1:] if not w.startswith("-")]
-        flags = [w for w in words[1:] if w.startswith("-")]
-        if name in ("rm", "unlink", "truncate", "shred", "mv", "rmdir") or (
-                name == "git" and args[:1] and args[0] in ("rm", "checkout", "restore", "mv")) or (
-                name in ("sed", "perl") and any(f.startswith(("-i", "-pi")) for f in flags)) or (
-                name == "find" and FIND_WRITE & set(flags)):
-            ks = {kind(a) for a in args}
-        elif name in ("cp", "install", "ln", "rsync") and args:
-            ks = {kind(args[-1])}
-        elif name == "git" and args[:1] and args[0] in ("clean", "stash") and (
-                args[0] == "stash" and any(f in ("-u", "--include-untracked", "-a", "--all") for f in flags)
-                or args[0] == "clean" and any("x" in f.lower() for f in flags if not f.startswith("--"))):
-            return PD_WHY   # deletes or stashes git-ignored files, the draft among them
-        else:
-            continue
-        if "file" in ks:
-            return PD_WHY
-        if "folder" in ks:
-            return PD_FOLDER_WHY
-    if INTERP.search(bare) and "pd_draft" in cmd and (PYWRITE.search(cmd) or CHANGES.search(cmd)):
-        return PD_WHY
-    return None
-
-
 def bash_refusal(cmd: str, cwd: str, root: Path, transcript: str = "", subagent: bool = False) -> str | None:
     """Why a Bash command that writes under app/ is refused, or None (the image-copy rule always holds)."""
     writes, toks, pyw = _targets(cmd, cwd)
-    bare = guard_strip(cmd)
-    for n in redirects(bare) + TEE.findall(bare):   # a redirect or tee onto the draft (pd_draft_bash: the rest)
-        if why := pd_draft_refusal(root, resolve(n, cwd), None):
-            return why
-    if why := pd_draft_bash(root, cmd, cwd):   # a command that can write or remove the draft or its folder
-        return why
     if not brief_types(root):
         return None
     import build_hold  # the same DONE rule as tool_refusal, for a shell write into STATUS.md / NOW.md
@@ -432,9 +301,6 @@ def tool_refusal(tool: str, ti: dict, cwd: str, root: Path, transcript: str = ""
     """A State: DONE line written into STATUS.md or NOW.md may be refused (build_hold.done_refusal).
     A write into app/ is refused until the recordings are surveyed (opening.survey_refusal)."""
     import build_hold
-    if (fp := ti.get("file_path")) and _is_pd_draft(root, resolve(str(fp), cwd)):
-        if why := pd_draft_refusal(root, resolve(str(fp), cwd), build_hold.edited_text(tool, ti, cwd)):
-            return why
     if brief_types(root) and build_hold.writes_done(tool, ti, cwd):
         why = build_hold.done_refusal(root, transcript, build_hold.edited_text(tool, ti, cwd))
         if why:

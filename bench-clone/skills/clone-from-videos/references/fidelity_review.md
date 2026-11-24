@@ -52,11 +52,9 @@ Also list what the clone shows that the recording does not. One line per item:
 `- <what the recording shows> | <what the clone shows> | <selector or file to change>`, for example
 `- tab row Summary, Orders, Notes, Results | Summary, Notes | app/screens/chart.js .tabs`.
 
-Never list data values: names, IDs, dates, amounts and record contents differ by design, because the clone shows
-invented records. How much each region holds is not by design (fill it from the seed,
-never a recorded value): an empty section, a blank value column, fewer rows than the recording's view holds, or a
-banner or footer bar on one side only is a missing region, listed under 1. Never write a person's name, an identifier, or a product or company name you see in a frame; write
-"logo", "patient name", "date". Interface labels (headings, buttons, column headers, tab names) are what the clone
+List a recorded value the clone shows differently; rows added after the recorded ones and task-seeded records are not defects. How much each region holds matters too (fill it from the seed):
+an empty section, a blank value column, fewer rows than the recording's view holds, or a
+banner or footer bar on one side only is a missing region, listed under 1. Interface labels (headings, buttons, column headers, tab names) are what the clone
 should copy, so write them exactly as recorded.
 
 A note on a type's index line (scrolled frame, another record, another state) says which parts the two images share:
@@ -66,24 +64,23 @@ leading dash: `T01: 6 items`.
 
 ## 3. Apply, then check once
 Read every diffs file, then apply the items in their priority order, and mark each one in its file as you go: `- [x]`
-when applied, `- [-] <why>` when you leave it, with <why> starting with one of the reasons that close an item: "data value",
+when applied, `- [-] <why>` when you leave it, with <why> starting with one of the reasons that close an item:
 "already right" or "already applied" (after a shared fix), "not in the recording", "frame pairing defect" (the pair
 shows another screen). Any other reason leaves the item open ("deferred", "not built", "not implemented", "open
-question", "not in the seed", "partly applied"): a missing panel, column or sidebar is built, with invented seed rows
+question", "not in the seed", "partly applied"): a missing panel, column or sidebar is built, with seed rows copied from the recording
 when the seed lacks them. quick_check warns while
 any item is open, because a list read once and set aside changes nothing: two builds got 264 and 274 items and changed
 35 and 10 lines. Order: missing regions, controls and icons first, then
 colours, order and placement, labels, tab rows and columns, and sizes and density last. Commit after each diffs file
 you finish (`bash $V/commit_units.sh review app data clone/trace`), so the fixes are kept if the run stops. A change to the shared header or
-`app.css` fixes many types at once, so make it once, from layout.md and the frames, not once per type. Keep the seed's
-invented values: a critic's list never asks for recorded data, and the privacy gate would flag it.
+`app.css` fixes many types at once, so make it once, from layout.md and the frames, not once per type.
 
 Then re-render only the types you changed, `python3 $N/review_pairs.py <project> --types T03,T07`, and Read those pairs
 to see the fix landed. Run `python3 $N/quick_check.py <project> --fast`: a fix can move or rename a control a golden
 path clicks, and a renamed label then needs its golden step and step_by_step updated to the recorded text. Then commit
 `review` with every folder you changed: `bash $V/commit_units.sh review app data clone/trace` (plus `clone/tasks` if a
 golden changed), and then run the full `quick_check.py` once on the committed tree (in the background with Bash run_in_background while you keep building;
-a full check on uncommitted files is RED). Goldens and privacy must stay GREEN, as before the review.
+a full check on uncommitted files is RED). Goldens and the ship check must stay GREEN, as before the review.
 
 ## Standalone, on a finished build
 In the build's project folder, with the plugin loaded, the prompt is: "Run the bench-clone fidelity review on the

@@ -241,7 +241,7 @@ def test_two_choices_each_drop_only_their_own_option(tmp_path):
 
 
 
-from test_0512_shell_band_pool import FIVE, TWO, _commit as _shell_commit, rows  # noqa: E402
+from test_0512_shell_band_pool import _commit as _shell_commit, rows  # noqa: E402
 from test_051_fanout_shell import git as fgit, holds as fholds, proj, stop, transcript  # noqa: E402,F401
 
 
@@ -262,30 +262,7 @@ def test_a_band_cache_miss_starts_no_shot_in_the_stop(proj, monkeypatch, tmp_pat
     assert fholds.get(proj, "shell_unit")["ends"] == ["green"]
 
 
-def test_a_later_seed_change_after_the_pool_warn_gets_its_own_hold_then_warn(proj):
-    """unit names repeat across rounds (fix-<g>, task-<stem>); once warned, a later seed change by the
-    same unit name was never held again."""
-    _shell_commit(proj, {"records": rows(TWO)})
-    assert stop(proj, transcript(proj, "build-shell")) is None
-    tp = transcript(proj, "privacy")
-
-    def seed(rs):
-        (proj / "data" / "seed.json").write_text(json.dumps({"records": rs}))
-        fgit(proj, "add", "data")
-        fgit(proj, "commit", "-qm", "unit:privacy")
-    seed(rows(FIVE))
-    assert stop(proj, tp)["decision"] == "block"
-    seed(rows(FIVE)[::-1])
-    assert stop(proj, tp) is None
-    assert stop(proj, tp) is None                                      # the warned commit is not read again
-    seed(rows(FIVE)[1:] + rows(FIVE)[:1])
-    out = stop(proj, tp)
-    assert out and out["decision"] == "block" and "changed the seed" in out["reason"]
-    seed(rows(FIVE))
-    assert stop(proj, tp) is None
-    assert (proj / "STATUS.md").read_text().count("WARN pool (privacy commit") == 2
-
-
+# ---------------------------------------------------------------- review_0512c P0-1: the option never shows (9 shapes)
 
 from test_051_s3_golden_names import _packets, _section  # noqa: E402
 

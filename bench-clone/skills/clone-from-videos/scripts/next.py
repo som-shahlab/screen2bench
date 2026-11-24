@@ -7,8 +7,8 @@ Usage (any dir inside the project, or pass it):
                                              the JSON args for the build and check workflows (paths resolved)
   python3 next.py [PROJECT] --json           the same facts as JSON (status.py reads them)
 
-Steps: 1 intake (clone/config.json committed) -> 2 prep (clone/private/pd_draft.txt + clone/private/packets/*/)
--> 3 build (units) -> 4 check (privacy gate + full check GREEN on HEAD) -> 5 contract (config contract_file, default
+Steps: 1 intake (clone/config.json committed) -> 2 prep (clone/private/packets/index.json + clone/private/packets/*/)
+-> 3 build (units) -> 4 check (ship check + full check GREEN on HEAD) -> 5 contract (config contract_file, default
 CONTRACT.json at the repo root) + clone/REPORT.md -> with a release: done_check GREEN and release.public_url set ->
 DONE once the status file (config status_file, default STATUS.md) has the line `State: DONE`.
 Units: clone/units.json {"units": [{"id", "kind", "deps": [ids], "owns": [paths]}]} once the catalog wrote it; before
@@ -134,7 +134,7 @@ def quick_result(root: Path) -> tuple[str | None, Path | None]:
 # A skipped item (`- [-] <why>`) closes only on one of the reasons fidelity_review.md allows, at the start of the reason.
 # An allow-list, because a list of banned phrases is always one synonym short ("not implemented", "left unbuilt",
 # "TODO later"), and matched anywhere it would also reopen legit reasons that quote a label.
-REASON = re.compile(r"(?i)^(an? |the )?(data( value)?\b|already (right|correct|applied|matches|matched|fixed|done)\b"
+REASON = re.compile(r"(?i)^(an? |the )?(already (right|correct|applied|matches|matched|fixed|done)\b"
                     r"|matches the recording|not (in|shown in|visible in) the recording|not recorded\b"
                     r"|the recording (does not|doesn't) show|(frame )?pairing defect|wrong frame)")
 
@@ -159,8 +159,7 @@ def as_item(ln: str) -> str | None:
 
 def item_open(ln: str) -> bool:
     """A critic item line (`- ...`) still owes work: neither applied (`- [x]`) nor left with an allowed reason
-    (`- [-] <why>` starting with a data value, already right/applied, not in the recording, or a frame pairing
-    defect). Any other reason ("deferred", "not built", "not implemented", "partly applied", "no time") leaves it open."""
+    (`- [-] <why>` starting with already right/applied, not in the recording, or a frame pairing defect). Any other reason ("deferred", "not built", "not implemented", "partly applied", "no time") leaves it open."""
     ln = as_item(ln) or ""
     if not ln.startswith("- ") or "no visible difference" in ln or ln.startswith(("- [x]", "- [X]")):
         return False
@@ -218,8 +217,8 @@ def facts(root: Path) -> dict:
     ev = root / "clone" / "evidence"
     ci = ev / "ci" / f"{head}.txt" if head else None
     ci_res = result_line(ci) if ci else None
-    priv = newest(list(ev.glob("privacy*.log")) + list(ev.glob("privacy*/*.log")) + list(ev.glob("privacy*.txt")))
-    priv_res = result_line(priv) if priv else None
+    ship = newest(ev.glob("ship-*.log"))
+    ship_res = result_line(ship) if ship else None
     quick_res, quick_log = quick_result(root) if solo and head else (None, None)
     done_log = ev / f"done-{head}.log" if head else None
     done_res = result_line(done_log) if done_log else None
@@ -236,7 +235,7 @@ def facts(root: Path) -> dict:
         except (OSError, ValueError, IndexError, subprocess.CalledProcessError):
             continue
     has_packets = (root / "clone" / "private" / "packets").is_dir() and any((root / "clone" / "private" / "packets").iterdir())
-    prep_ok = (root / "clone" / "private" / "pd_draft.txt").is_file() and has_packets
+    prep_ok = (root / "clone" / "private" / "packets" / "index.json").is_file() and has_packets
     green = lambda r: bool(r) and "GREEN" in r.split()[1:2]  # noqa: E731
     if not head:
         step, action = "1 intake", "run intake.py (config, .gitignore, hooks, first commit)"
@@ -244,7 +243,7 @@ def facts(root: Path) -> dict:
         prep = PLUGIN / "skills" / "trace-recordings" / "scripts" / "prep.sh"
         rec = root / str(cfg.get("recordings") or "recordings")
         step, action = "2 prep", (f"run in the background: bash {prep} --recordings {rec} --clone {root / 'clone'} ; "
-                                  "confirm clone/private/pd_draft.txt when it lands")
+                                  "confirm clone/private/packets/index.json when it lands")
     elif solo and not state_done:  # the solo build is staged; stage.py prints the stage and how it ends
         import stage  # noqa: PLC0415
         n = stage.current(root)
@@ -253,7 +252,7 @@ def facts(root: Path) -> dict:
     elif ready or blocked:
         step = "3 build"
         action = ("launch (or relaunch) the build workflow" if ready else "wait for the running units")
-    elif not solo and not (green(ci_res) and green(priv_res)):
+    elif not solo and not (green(ci_res) and green(ship_res)):
         step, action = "4 check", "launch the check workflow"
     elif not contract or not (root / "clone" / "REPORT.md").is_file():
         step, action = "5 contract", "write CONTRACT.json and clone/REPORT.md, then self-test the contract"
@@ -269,7 +268,7 @@ def facts(root: Path) -> dict:
             "units_total": len(units), "units_done": len(done), "done": done, "ready": ready, "blocked": blocked,
             "check": quick_res if solo else ci_res,
             "check_log": str(quick_log) if solo and quick_log else str(ci) if ci and ci.is_file() else None,
-            "privacy": priv_res, "privacy_log": str(priv) if priv else None,
+            "ship": ship_res, "ship_log": str(ship) if ship else None,
             "contract": str(contract) if contract else None, "done_check": done_res, "running": running}
 
 
@@ -280,7 +279,7 @@ def summary(f: dict) -> list:
              f"READY ({len(f['ready'])}): {short(f['ready']) or '-'}",
              f"BLOCKED ({len(f['blocked'])}): {short(f['blocked'], 4) or '-'}",
              f"CHECK: {f['check'] or 'no result on HEAD'}" + (f" ({f['check_log']})" if f['check_log'] else ""),
-             f"PRIVACY: {f['privacy'] or 'not run'}" + (f" ({f['privacy_log']})" if f['privacy_log'] else ""),
+             f"SHIP: {f['ship'] or 'not run'}" + (f" ({f['ship_log']})" if f['ship_log'] else ""),
              f"CONTRACT: {f['contract'] or 'missing'} · DONE CHECK: {f['done_check'] or 'not run'}",
              f"RUNNING: {short(f['running'], 5) or '-'}"]
     return [ln if ln.startswith("NEXT:") else ln[:200] for ln in lines][:MAX_LINES]  # NEXT may be a command: whole
@@ -303,12 +302,11 @@ def workflow_args(f: dict, cap: int, port_base: int, port_hi: int, cfg: dict) ->
         "scripts": {
             "verify": str(ver),
             "commit_units": find_script("commit_units.sh", ver / "commit_units.sh"),
-            "privacy_gate": find_script("privacy_gate.sh", ver / "privacy_gate.sh"),
+            "ship_check": find_script("ship_check.sh", ver / "ship_check.sh"),
             "prep": find_script("prep.sh", sk / "trace-recordings" / "scripts" / "prep.sh"),
             "intake": find_script("intake.py", sk / "clone-from-videos" / "scripts" / "intake.py"),
             "template": str(sk / "build-environment" / "assets" / "app-template"),
             "refs": str(sk / "build-environment" / "references"),
-            "surrogates": str(sk / "build-environment" / "scripts" / "surrogates.py"),
         },
     }
 

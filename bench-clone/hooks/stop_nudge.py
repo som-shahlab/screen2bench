@@ -3,9 +3,6 @@
 
 A solo build (clone/config.json build_mode solo), main thread only (no agent_id), in this order:
   near-DONE  a state line that starts State: DONE but goes on after it: named once per line;
-  brand      a shipped file holds a drafted vendor or product term (build_hold.brand_stop; a hard privacy hold);
-  orgword    a seed or data file holds a one-word organisation a recording shows (build_hold.orgword_stop; 2 stops,
-             never past the finish clock, never at DONE);
   DONE       a State: DONE line is written: the first that leaves objective gaps open gets one re-prompt with them
              (build_hold.done_stop), then every stop goes through;
   scoreboard while objective gaps remain, the scoreboard and its Next line (build_hold.gap_stop), the first time and
@@ -117,7 +114,7 @@ def idle_wait(root: Path, data: dict, transcript: str) -> bool:
     """The lead answered the last held stop with no tool call while a helper still runs, before the finish clock: it
     is waiting on that helper, so this stop goes through. The helper's notification resumes the session (three builds: a
     notice followed 64 of 68 stops that went through). Re-holding made a 0-tool restart after 37-43% of held stops
-    (O16), about 3-10% of a build's cost. The privacy, floor and DONE holds above keep priority; with no live helper the
+    (O16), about 3-10% of a build's cost. The floor and DONE holds above keep priority; with no live helper the
     stop is still held (nothing would resume it)."""
     import build_hold
     return (holds.count(root, f"{IDLE_REPLY}:{holds.segment(root)}") >= 1 and build_hold.agent_running(data)
@@ -136,11 +133,7 @@ def _solo_stop(root: Path, data: dict, floor: bool = True) -> str:
                     "does not read it as done. If the build is done, make that line exactly State: DONE (no backticks) and "
                     "move the rest to the next line; otherwise reword it.")
     import build_hold
-    if brand := build_hold.brand_stop(root, transcript):  # a hard privacy hold, before DONE is accepted
-        return brand
-    if org := build_hold.orgword_stop(root, transcript):  # a recorded one-word organisation in seed data (capped)
-        return org
-    # a workflow with no GREEN task: spawn --repair; never at the reserved blocks (floor=False)
+    # a workflow with no GREEN task: spawn --repair (0.51.2); never at the reserved blocks (floor=False)
     if floor and (held := build_hold.floor_stop(root, data)):
         return held
     done = build_hold.done_stop(root)

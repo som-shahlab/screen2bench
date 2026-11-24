@@ -17,9 +17,8 @@
 #   Both commands run with bash in the project dir. "{sha}", "{full_sha}" and "{tree}" are substituted, and
 #   RELEASE_SHA, RELEASE_FULL_SHA, RELEASE_TREE are exported; {tree} is a fresh `git archive` of the commit (ship
 #   that, never the working tree).
-# Steps, each verified: resolve GREEN commit -> export tree -> deid_scan.py --export of that tree (before
-#   anything leaves the machine) -> sync -> deploy -> health reports the commit -> no-login
-#   GET of public_url is 200 (not a 401, not an SSO/login wall) -> deid_scan.py --url public_url is GREEN.
+# Steps, each verified: resolve GREEN commit -> export tree -> sync -> deploy -> health reports the commit ->
+#   no-login GET of public_url is 200 (not a 401, not an SSO/login wall).
 # Output: one line per step, then RESULT: GREEN|RED — ... and log: <project>/clone/evidence/release/release-<sha>-<utc>.log
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -80,11 +79,6 @@ git -C "$PROJ" archive "$FULL:$PREFIX" | tar -x -C "$TREE" || fail "git archive 
 say "2 tree: $TREE"
 export RELEASE_SHA=$SHA RELEASE_FULL_SHA=$FULL RELEASE_TREE=$TREE
 
-# 2b. nothing ships before the exported tree (text, file names, image text) and the history it carries are scanned
-D0=$(python3 "$HERE/deid_scan.py" --export "$TREE" 2>&1 | tee -a "$LOG" | grep '^RESULT' || true)
-say "2b deid-export: ${D0:-no RESULT line}"
-[[ "$D0" == "RESULT: GREEN"* ]] || fail "personal-data scan of the export (before deploy): ${D0#RESULT: RED — }"
-
 run_cmd() {  # run_cmd STEP NAME CMD
   local c
   c=$(python3 -c 'import sys; print(sys.argv[1].replace("{full_sha}", sys.argv[2]).replace("{sha}", sys.argv[3]).replace("{tree}", sys.argv[4]))' "$3" "$FULL" "$SHA" "$TREE")
@@ -106,10 +100,5 @@ P=$(python3 "$HERE/done_check.py" --probe-public "$PUBLIC" 2>&1 | grep '^RESULT'
 say "6 public: ${P:-no RESULT line}"
 [[ "$P" == "RESULT: GREEN"* ]] || fail "public: ${P#RESULT: RED — }"
 
-# 7. live personal-data scan
-D=$(python3 "$HERE/deid_scan.py" --url "$PUBLIC" 2>&1 | tee -a "$LOG" | grep '^RESULT' || true)
-say "7 deid-live: ${D:-no RESULT line}"
-[[ "$D" == "RESULT: GREEN"* ]] || fail "live personal-data scan: ${D#RESULT: RED — }"
-
-say "RESULT: GREEN — released $SHA to $PUBLIC: health reports it, no-login 200, live scan clean"
+say "RESULT: GREEN — released $SHA to $PUBLIC: health reports it, no-login 200"
 echo "log: $LOG"

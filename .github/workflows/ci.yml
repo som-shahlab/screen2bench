@@ -23,10 +23,10 @@ jobs:
       # No --with-deps: playwright 1.42 asks apt for libasound2, which Ubuntu 24.04 renamed (libasound2t64).
       # The runner image ships Google Chrome, so Chromium's system libraries are already installed.
       - run: python -m playwright install chromium
-      # OCR for the personal-data gates (image and PDF text): Linux has no Apple Vision, so tesseract and poppler.
+      # OCR for recording processing and the text and fidelity checks: Linux has no Apple Vision, so tesseract.
       # ffmpeg: trace-recordings' prep.py cuts frames with it (tests/test_prep.py skips without it).
-      # wamerican: the name checks read /usr/share/dict/words (macOS ships one; Ubuntu runners do not).
-      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr poppler-utils ffmpeg wamerican
+      # wamerican: prep's and brief's word lists read /usr/share/dict/words (macOS ships one; Ubuntu runners do not).
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr ffmpeg wamerican
       - uses: actions/setup-node@v7
         with:
           node-version: 22

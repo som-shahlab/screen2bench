@@ -22,20 +22,13 @@ Two clones of an electronic-health-record system were built from screen recordin
 
 ## Style that worked
 
-- **Real DOM text** for everything readable. Image sprites cut from frames only for icons and chrome, with `pointer-events: none`, and a real element underneath for anything clickable. Scan sprites for vendor logos and names before shipping.
+- **Real DOM text** for everything readable. Image sprites cut from frames only for icons and chrome, with `pointer-events: none`, and a real element underneath for anything clickable.
 - **An open-licence font** of similar metrics in place of a proprietary one.
 - **Disabled only where a recording frame shows it disabled or the user answers so**, each cited in `clone/disabled.json`. A control the recording shows enabled is built working, even if its click was never recorded.
 - **Test layout with every seeded record**, not just the recorded one: the second record's longer name broke every column.
 - **Status messages appear next to the control that caused them** and say what actually happened. A fake success banner sent one diagnosis the wrong way.
 - **Keep commits few and named.** 133 micro-commits had to be squashed into 3 before review.
 
-## De-identification
+## Recorded values
 
-Recordings of real systems show real people. In the earlier clones, real names, hosts, record IDs and provider IDs leaked into code, comments, a PR body and a live demo; one surname in capitals stayed on a public demo for about a day because the scan was case-sensitive.
-
-1. **Alias at first contact.** Write the alias map when frames are first extracted, before any transcription. Trace text, task data, code and comments use only aliases.
-2. **Substitutes look real but are synthetic:** same length and format ("Last, First Middle" stays that shape), 555-01xx phone numbers, a checksum-valid test ID such as NPI 1234567893, a plausible fake address, a generic staff identity (never the person who recorded the video, and never "Test User").
-3. **Substitutes must not collide with task data**, or an eval can pass on the wrong record.
-4. **Keep what is not personal:** institution and product names the user approves, and training dummies already in the source.
-5. **Images count:** delete or redraw sprites that have a name or ID baked in.
-6. **Scan case-insensitively, everywhere, every time:** code, comments, tasks, trace, the PR body and the live demo URL, before every commit and deploy (`deid_scan.py`). Breach-test the scan once with a planted term in capitals.
+Copy every recorded value, name, id, date, organisation, product or header mark text and document body exactly as the frame shows it; invent only rows that no recording shows.

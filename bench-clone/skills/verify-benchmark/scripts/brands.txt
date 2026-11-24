@@ -1,6 +1,0 @@
-# Organisation names that must never ship in a clone (brand_scan.py reads this list and the project's own list,
-# clone/private/brands.txt, if the user supplies one). One name per line, matched case-insensitively as whole words;
-# words of a multi-word name may be joined by nothing, a space, _ - . & ' / or +, and a camelCase name also matches
-# split into its humps inside an identifier.
-# The plugin ships no names: the organisations a build must not ship are the ones its recordings show, and those go
-# in the personal-data file (deid_scan and the commit hook replace them), or in clone/private/brands.txt.

@@ -26,12 +26,10 @@ visual first. It deepens every screen. Commit at milestones (a screen group clos
      - A label with different words.
      - Content missing where the recording has it: a section, list or value column the recording shows filled and
        the clone shows empty or blank, fewer rows than the recording's view holds, or a banner, alert or footer bar on
-       one side only. Values differ by design; how much content fills each region does not. Fill it from the seed
-       (surrogate values, never recorded ones).
+       one side only. Fill it from the seed, with the recorded values.
    - `### Detail`: one element a few pixels off, near shades, glyph shape, radius.
-   - Never list data values (the seed is invented on purpose) or the neutral wordmark that replaces a recorded logo
-     or product mark (privacy keeps it; give it the recorded mark's size, box and colours). A header product or vendor
-     mark is never matched as a label: it stays the neutral mark, whatever the pair shows.
+   - List a recorded value the clone shows differently; rows added after the recorded ones and task-seeded records are not defects. The recorded header and product mark text is matched like any
+     label.
 3. **Fix every structural item**, most visible first, in that element's own rule rather than a page-wide change.
    App-wide chrome (a global header or bar, a left nav the recording shows on every screen) is fixed once in the
    shared shell, never drawn in a screen file; a builder that sees it missing names it as a question for the lead.

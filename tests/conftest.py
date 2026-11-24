@@ -19,14 +19,14 @@ def _one_hook_process():
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "privacy_hold: keep build_hold's privacy DONE hold (HEAD's privacy gate log) on")
+    config.addinivalue_line("markers", "gates_hold: keep build_hold's hard-gate DONE hold (HEAD's gates result) on")
 
 
 @pytest.fixture(autouse=True)
-def _privacy_gate_green(request, monkeypatch):
-    """Tests of the other DONE holds model a build whose privacy gate is GREEN on HEAD (build_hold.privacy_text);
-    the privacy hold's own tests carry @pytest.mark.privacy_hold and read real logs."""
-    if request.node.get_closest_marker("privacy_hold"):
+def _gates_green(request, monkeypatch):
+    """Tests of the other DONE holds model a build whose hard gates are GREEN on HEAD (build_hold.gates_text);
+    the gates hold's own tests carry @pytest.mark.gates_hold and read real results."""
+    if request.node.get_closest_marker("gates_hold"):
         return
     import sys
     from pathlib import Path
@@ -34,4 +34,6 @@ def _privacy_gate_green(request, monkeypatch):
     if hooks not in sys.path:
         sys.path.insert(0, hooks)
     import build_hold
-    monkeypatch.setattr(build_hold, "privacy_text", lambda root: "")
+    # gates_text takes privacy_text's slot (c22); before the hooks change merges, the old name is the one there
+    name = "gates_text" if hasattr(build_hold, "gates_text") else "privacy_text"
+    monkeypatch.setattr(build_hold, name, lambda *a, **k: "")

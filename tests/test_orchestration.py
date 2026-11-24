@@ -190,7 +190,7 @@ def test_resume_check_counts_only_committed_units(tmp_path):
 @needs_node
 def test_check_dry_run_groups_fixes_by_file(tmp_path):
     red = lambda fs: {"result": "RED", "sha": "abc1234", "log": "x.log", "findings": fs}  # noqa: E731
-    fx = {"privacy-gate": red([{"file": "data/seed.json", "line": 4, "check": "privacy", "what": "surname"}]),
+    fx = {"ship-gate": red([{"file": "data/seed.json", "line": 4, "check": "ship", "what": "secrets: anthropic-key"}]),
           "full-check-gate": red([{"file": "app/screens/fax.js", "check": "ci:sweep", "what": "DEAD Send"},
                                   {"file": "clone/tasks/t1.json", "check": "ci:walk_golden", "what": "wrong answer passes"}]),
           "audit": red([{"file": "app/screens/fax.js", "check": "audit", "what": "missing header"}])}
@@ -235,7 +235,7 @@ def proj(tmp_path):
 
 def prep(root):
     (root / "clone" / "private" / "packets" / "worklist").mkdir(parents=True)
-    (root / "clone" / "private" / "pd_draft.txt").write_text("# draft\n")
+    (root / "clone" / "private" / "packets" / "index.json").write_text("{}\n")
 
 
 def commit_unit(root, uid, path="f"):
@@ -295,7 +295,7 @@ def test_next_check_and_contract_steps(proj):
     ci = proj / "clone" / "evidence" / "ci"
     ci.mkdir(parents=True)
     (ci / f"{head}.txt").write_text("RESULT: GREEN — all checks\n")
-    (proj / "clone" / "evidence" / "privacy-gate.log").write_text("x\nRESULT: GREEN — clean\n")
+    (proj / "clone" / "evidence" / f"ship-{head}.log").write_text("x\nRESULT: GREEN — clean\n")
     assert "STEP: 5 contract" in run("next.py", str(proj))
     (proj / "CONTRACT.json").write_text("{}")
     (proj / "clone" / "REPORT.md").write_text("# r\n")
@@ -306,7 +306,8 @@ def test_workflow_args_resolve_plugin_paths(proj):
     a = json.loads(run("next.py", str(proj), "--workflow-args", "--cap", "5"))
     assert a["project"] == str(proj.resolve()) and a["videos"] == ["tour", "flow_a"] and a["cap"] == 5
     assert a["plugin"] == str(PLUGIN) and Path(a["scripts"]["verify"]).is_dir()
-    assert a["n_tasks"] == 15 and set(a["scripts"]) >= {"commit_units", "privacy_gate", "prep", "intake"}
+    assert a["n_tasks"] == 15 and set(a["scripts"]) >= {"commit_units", "ship_check", "prep", "intake"}
+    assert "privacy_gate" not in a["scripts"] and "surrogates" not in a["scripts"]
     assert "kit" not in a["scripts"]  # the kit was deferred (never shipped): no unit may be pointed at it
 
 
@@ -340,7 +341,7 @@ def test_prompt_intake_derives_config_from_the_request_alone(proj):
     cfg_path.write_text(json.dumps({"real_people": True, "personal_data_file": "clone/private/pd.txt"}))
     ans = json.loads(run("prompt_intake.py", str(REQUEST), "--project", str(proj), "--config", str(cfg_path)))
     assert ans["assumed"] == []
-    expect = {"interactive": False, "real_people": True, "mode": "port", "task_source": "inputs/tasks",
+    expect = {"interactive": False, "mode": "port", "task_source": "inputs/tasks",
               "evals_given": False, "episodes": False, "release": False, "viewport": [1280, 720], "zoom": 1,
               "concurrency": 8, "ports": {"main": 9012, "range": [9101, 9140]}, "n_tasks": 3,
               "videos": ["S1_tour_part1.webm", "S2_workflow_fax-easy-1.webm"], "contract_file": "CONTRACT.json",
@@ -402,7 +403,7 @@ def test_next_done_only_with_state_done_in_the_status_file(proj):
     head = subprocess.run(["git", "-C", str(proj), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True).stdout.strip()
     (proj / "clone" / "evidence" / "ci").mkdir(parents=True)
     (proj / "clone" / "evidence" / "ci" / f"{head}.txt").write_text("RESULT: GREEN\n")
-    (proj / "clone" / "evidence" / "privacy-gate.log").write_text("RESULT: GREEN\n")
+    (proj / "clone" / "evidence" / f"ship-{head}.log").write_text("RESULT: GREEN\n")
     (proj / "CONTRACT.json").write_text("{}")
     (proj / "clone" / "REPORT.md").write_text("# r\n")
     assert "write the line State: DONE in STATUS.md" in run("next.py", str(proj))  # no release: no done_check needed

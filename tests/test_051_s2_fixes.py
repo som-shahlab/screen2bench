@@ -1,7 +1,7 @@
 """A base server that does not answer, or an explicit --base-url that
 serves an older commit, is never replayed on (replays run on servers started from the working tree and the log names
 HEAD); the seed lives in data/ (data/seed.json read by server.py's seeded_state()) and the shell unit's stop scans
-cover every seed module the server imports; deid_scan on a directory skips what never ships unless asked."""
+cover every seed module the server imports; the ship step REDs a tracked never-ship file."""
 import json
 import subprocess
 import sys
@@ -69,21 +69,6 @@ def test_check_tasks_names_head_when_the_base_server_is_dead(project, monkeypatc
 
 
 # ---------------------------------------------------------------- the seed's place: data/, read by seeded_state()
-SEED_MOD_SERVER = SERVER.replace('import json\n', 'import json\nimport seedmod  # noqa: F401\n', 1)
-
-
-def test_the_shell_stop_scans_a_seed_module_the_server_imports(proj):
-    privacy_project(proj)
-    shell_commit(proj, {"records": [{"id": f"R{k}", "name": f"Row {k}", "notes": [{"text": "n"}]} for k in range(1, 5)]})
-    (proj / "seedmod.py").write_text("PEOPLE = ['Quillborne Zarathex']\n")   # written and committed by the lead
-    git(proj, "add", "seedmod.py")
-    git(proj, "commit", "-q", "-m", "lead: seed module")
-    (proj / "server.py").write_text(SEED_MOD_SERVER)
-    git(proj, "commit", "-q", "-am", "unit:build-shell")
-    out = stop(proj, transcript(proj, "build-shell"))
-    assert out and out["decision"] == "block", out
-    assert "deid_scan:" in out["reason"] and "seedmod.py" in out["reason"], out["reason"]
-    assert "Quillborne" not in out["reason"]
 
 
 def test_a_shell_with_no_data_seed_json_is_held(proj):
@@ -114,7 +99,7 @@ def test_one_seed_convention_in_the_shell_brief_and_v14(proj, capsys):
     assert "'data' / 'seed.json'" in inspect.getsource(check_tasks.load_seed)
 
 
-# ---------------------------------------------------------------- deid_scan on a directory
+# ---------------------------------------------------------------- the ship step's never-ship check on tracked files
 @pytest.fixture
 def scanproj(tmp_path):
     r = tmp_path / "p"
@@ -134,27 +119,10 @@ def scanproj(tmp_path):
     return r
 
 
-def _deid(r, *args):
-    return subprocess.run([sys.executable, str(V / "deid_scan.py"), *args], cwd=r, capture_output=True, text=True,
-                          timeout=120)
-
-
-def test_deid_scan_of_a_directory_skips_what_never_ships(scanproj):
-    p = _deid(scanproj, ".")
-    assert "RESULT: GREEN" in p.stdout, p.stdout + p.stderr
-    assert "clone/private" in p.stdout and "--include-unshipped" in p.stdout   # the skip is named, never silent
-    assert "Quillborne" not in p.stdout
-
-
-def test_deid_scan_include_unshipped_scans_them(scanproj):
-    p = _deid(scanproj, ".", "--include-unshipped")
-    assert "RESULT: RED" in p.stdout and "raw.txt" in p.stdout and "notes.txt" in p.stdout, p.stdout
-    assert "Quillborne" not in p.stdout
-
-
-def test_deid_scan_of_a_named_private_dir_still_scans_it(scanproj):
-    p = _deid(scanproj, "clone/private")
-    assert "RESULT: RED" in p.stdout and "raw.txt" in p.stdout, p.stdout
+def _ship(r):
+    """ship_check.py never_ship, the ship step's tracked-path check (c19's deid_scan never-ship class)."""
+    return subprocess.run([sys.executable, str(V / "ship_check.py"), "never_ship"], cwd=r, capture_output=True,
+                          text=True, timeout=120)
 
 
 def _template_server(tmp_path, seed_json=None):
@@ -190,28 +158,22 @@ def test_template_seed_json_that_is_not_an_object_names_the_file(tmp_path):
         mod.seeded_state(0, "2026-01-15")
 
 
+# ---------------------------------------------------------------- round 2: a tracked never-ship file is RED
 def _commit_all(r):
     subprocess.run(["git", "add", "-A"], cwd=r, check=True)
     subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y"], cwd=r, check=True)
 
 
-def test_deid_scan_reads_a_tracked_file_under_a_never_ship_dir(scanproj):
+def test_ship_check_reds_a_tracked_file_under_a_never_ship_dir(scanproj):
     (scanproj / "inputs").mkdir()
     (scanproj / "inputs" / "list.txt").write_text("Quillborne Zarathex\n")   # tracked: it ships
     _commit_all(scanproj)
-    p = _deid(scanproj, ".")
+    p = _ship(scanproj)
     assert "RESULT: RED" in p.stdout and "list.txt" in p.stdout and "never-ship inputs/" in p.stdout, p.stdout
     assert "Quillborne" not in p.stdout
 
 
-def test_deid_scan_reads_a_tracked_symlink_into_clone_private(scanproj):
-    (scanproj / "app" / "seed.json").symlink_to("../clone/private/raw.txt")   # the app serves the private file's text
-    _commit_all(scanproj)
-    p = _deid(scanproj, "app")
-    assert "RESULT: RED" in p.stdout and "seed.json" in p.stdout, p.stdout
-    assert "Quillborne" not in p.stdout
-
-
+# ---------------------------------------------------------------- round 2: the shell stop scans only what ships
 def test_the_shell_stop_never_scans_a_git_ignored_seed_source(proj):
     privacy_project(proj)
     (proj / ".gitignore").write_text("data/recorded_seed.json\nclone/private/\nclone/frames/\n")
@@ -262,7 +224,8 @@ def test_a_slow_live_base_is_not_called_dead(project, monkeypatch):
     monkeypatch.setattr(wg.Env, 'health', real)
 
 
-def test_deid_scan_reads_tracked_files_beside_a_gitlinked_nested_repo(scanproj):
+# ---------------------------------------------------------------- round 3: nested repos, no repo, directory links
+def test_ship_check_reads_tracked_files_beside_a_gitlinked_nested_repo(scanproj):
     (scanproj / ".gitignore").write_text("recordings/\nclone/evidence/\n")   # clone/private becomes a gitlink
     g = lambda *a, cwd: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,  # noqa: E731
                                        check=True, capture_output=True)
@@ -272,29 +235,8 @@ def test_deid_scan_reads_tracked_files_beside_a_gitlinked_nested_repo(scanproj):
     (scanproj / "inputs").mkdir()
     (scanproj / "inputs" / "list.txt").write_text("Quillborne Zarathex\n")   # tracked: it ships
     _commit_all(scanproj)
-    p = _deid(scanproj, ".")
+    p = _ship(scanproj)
     assert "RESULT: RED" in p.stdout and "list.txt" in p.stdout, p.stdout
-    assert "Quillborne" not in p.stdout
-
-
-def test_deid_scan_outside_git_says_it_skipped_by_pattern(tmp_path):
-    r = tmp_path / "p"
-    (r / "clone" / "private").mkdir(parents=True)
-    (r / "clone" / "config.json").write_text(json.dumps({"base_url": "http://127.0.0.1:9", "real_people": True,
-                                                         "personal_data_file": "clone/private/pd.txt"}))
-    (r / "clone" / "private" / "pd.txt").write_text("Quillborne Zarathex\n")
-    (r / "clone" / "private" / "raw.txt").write_text("Quillborne Zarathex\n")
-    (r / "app").mkdir()
-    (r / "app" / "a.js").write_text("const x = 1;\n")
-    p = _deid(r, ".")
-    assert "by never-ship pattern (no git repository)" in p.stdout and "git-ignored" not in p.stdout, p.stdout
-
-
-def test_deid_scan_reds_a_directory_link_into_clone_private(scanproj):
-    (scanproj / "app" / "data").symlink_to("../clone/private")   # the server serves the private files through it
-    _commit_all(scanproj)
-    p = _deid(scanproj, "app")
-    assert "RESULT: RED" in p.stdout and "app/data" in p.stdout and "symlink" in p.stdout, p.stdout
     assert "Quillborne" not in p.stdout
 
 
@@ -305,11 +247,11 @@ def test_template_sample_screens_tolerate_a_seed_without_items():
     assert 'state["items"]' not in (tpl / "actions" / "home.py").read_text()
 
 
-def test_deid_scan_reads_a_tracked_file_whose_name_is_decomposed(scanproj):
+def test_ship_check_reds_a_tracked_file_whose_name_is_decomposed(scanproj):
     # git (core.precomposeunicode, the macOS default) lists the name composed while the walk returns it as written
     (scanproj / "inputs").mkdir()
     (scanproj / "inputs" / "listé.txt").write_text("Quillborne Zarathex\n")   # tracked: it ships
     _commit_all(scanproj)
-    p = _deid(scanproj, ".")
+    p = _ship(scanproj)
     assert "RESULT: RED" in p.stdout and "never-ship inputs/" in p.stdout, p.stdout
     assert "Quillborne" not in p.stdout

@@ -26,7 +26,7 @@ server. Formats: `references/formats.md`.
    write the first shell, the seed or the screens (a hook refuses your app-file writes until build-shell has
    committed; then the seed's completion, the units' questions and the shared shell items are yours, as below). Its first unit, `build-shell`, writes the shell
    (app/index.html, app/app.css, app/app.js nav and header, server.py) and the seed from layout.md and its brief,
-   which carries the shell and seed rules; its stop runs the seed check and the privacy scans on its commit, and
+   which carries the shell and seed rules; its stop runs the seed check on its commit, and
    reads its last --pair run's top-band verdict on the committed tree (held once). Once it
    has committed, run fanout.py again: claim, then spawn every build unit in ONE message (`bench-clone:builder`,
    `run_in_background: true`). If the shell unit fails twice, fanout.py says so and the shell and seed are yours, as

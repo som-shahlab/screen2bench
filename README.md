@@ -5,7 +5,7 @@
 A Claude Code plugin, packaged as `bench-clone`: five skills, six specialized agents, hooks that enforce the stage
 order, and deterministic checks.
 
-[![version](https://img.shields.io/badge/version-0.56.2-1f6feb?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.59.1-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
 [![license](https://img.shields.io/badge/license-all%20rights%20reserved-555555?style=flat-square)](LICENSE)
@@ -48,8 +48,9 @@ at each, and the paper measures each one.
 
 ## Results
 
-On the three HealthAdminBench applications, Claude Code with Screen2Bench beat Claude Code alone in **63 of 72
-comparisons**, tied 7 and lost 2. It won every comparison on visual preference and text match.
+These are the paper's results, measured with 0.56.0's behaviour; see [Versions and provenance](#versions-and-provenance)
+for how 0.59 differs. On the three HealthAdminBench applications, Claude Code with Screen2Bench beat Claude Code alone
+in **63 of 72 comparisons**, tied 7 and lost 2. It won every comparison on visual preference and text match.
 
 Both arms received the same recordings, the same request, the same model (Claude Haiku 5.5) and the same reasoning
 effort. Each application got two plugin builds and two plain builds, giving 12 plugin-versus-plain pairs, each
@@ -136,14 +137,13 @@ Start Claude Code inside an empty folder for the clone, then hand it the recordi
 /bench-clone:clone-from-videos ~/recordings/*.mp4
 ```
 
-The skill reads its settings from your request: whether to port tasks from an existing benchmark or write new
-ones, the budget, and whether real people appear in the videos. It decides what the request leaves open with the
-default that stays faithful to the recordings, and lists each assumption under *Open questions* in `STATUS.md`
-(with a person present on a large clone, it may ask one batch of questions instead). Then it leads the build to a
-closed-out clone. A clone that fits one context (up to about 40 screens) follows the single-session playbook, in
-which the session leads the agent team directly. A larger clone runs through the plugin's `build` and `check`
-workflows. If the
-session is resumed or compacted, the hooks re-show the playbook and the build's state, so it continues where it
+The skill reads its settings from your request: whether to port tasks from an existing benchmark or write new ones, the
+budget, and, for healthcare recordings, whether an agreement covers a model reading them. It decides what the request
+leaves open with the default that stays faithful to the recordings, and lists each assumption under *Open questions* in
+`STATUS.md` (with a person present on a large clone, it may ask one batch of questions instead). Then it leads the build
+to a closed-out clone. A clone that fits one context (up to about 40 screens) follows the single-session playbook, in
+which the session leads the agent team directly. A larger clone runs through the plugin's `build` and `check` workflows.
+If the session is resumed or compacted, the hooks re-show the playbook and the build's state, so it continues where it
 stopped.
 
 To run and audit agent episodes on the finished clone, use `/bench-clone:verify-benchmark`.
@@ -155,11 +155,10 @@ uses your git credentials (for example `gh auth login`). From a local checkout, 
 
 ### Requirements
 
-- Python 3.11 or newer, and `ffmpeg` on `PATH`. On Linux, the name checks also need `/usr/share/dict/words` (for
+- Python 3.11 or newer, and `ffmpeg` on `PATH`. On Linux, recording processing also needs `/usr/share/dict/words` (for
   example the `wamerican` package); macOS ships one.
-- An OCR engine for the personal-data scans: Apple Vision (through `pyobjc-framework-Vision`, on macOS) or the
-  `tesseract` binary. Without one, the scan reports RED. Scanning PDFs also needs poppler's `pdftotext` and
-  `pdftoppm`.
+- An OCR engine for recording processing and the text and fidelity checks: Apple Vision (through
+  `pyobjc-framework-Vision`, on macOS) or the `tesseract` binary. Without one, they stop with an error.
 - From a checkout of this repository: `pip install -r requirements-dev.txt && playwright install chromium`. These
   are the versions the tests pass on; Playwright 1.42 matters for the CSS-zoom checks.
 - Agent episodes call an OpenAI-compatible endpoint (OpenRouter by default, `OPENROUTER_API_KEY`).
@@ -251,8 +250,7 @@ agent; the validator checks the route in the final state and gives every wrong r
 | `verifier` | Runs the check scripts on work it did not build and tries to disprove its claims |
 | `auditor` | Labels why one agent episode scored what it did, with step-level evidence |
 
-A seventh agent, `phi-reviewer`, reviews what ships for personal data without ever seeing the recordings (see
-[Personal data](#personal-data)). Clones too large for one context run through two Claude Code workflows, `build`
+Clones too large for one context run through two Claude Code workflows, `build`
 and `check`, which run the reconstruction, task and verification work as parallel units in one shared checkout.
 
 <details>
@@ -271,15 +269,15 @@ but no clone yet, and
 | `guard.py` (before Bash, Monitor, ScheduleWakeup, CronCreate) | Blocks pattern kills, deletions, `git add -A`, AI attribution and foreground waits. Helper agents may run only read-only git |
 | `read_guard.py` (before Read, Grep, Bash) | Refuses reading the plugin's own script source; the build runs the script instead |
 | `look_guard.py` (before Write, Edit, MultiEdit, NotebookEdit) | Keeps recorded frames out of `app/`, holds the first app write for the survey of the recordings, and holds the lead's own app writes until the shell unit commits |
-| `agent_guard.py` (before Agent, Task, Workflow) | Blocks builder spawns and workflows from the wrong folder or without the personal-data git hooks installed |
+| `agent_guard.py` (before Agent, Task, Workflow) | Blocks builder spawns and workflows from the wrong folder or without the clone's secrets git hooks installed |
 | `post_tool.py` (after a tool call or its failure) | Logs what the build has looked at (`clone/.hooks/looked.json`) and shows the scoreboard; never refuses |
-| `stop_nudge.py` (end of turn) | In a single-session build, holds a stop while the scoreboard lists open gaps or no `State: DONE` line is written (a bounded number of times per commit), and holds DONE while a brand name or a RED privacy gate would ship. Elsewhere, asks once while `clone/NOW.md` lists open work |
+| `stop_nudge.py` (end of turn) | In a single-session build, holds a stop while the scoreboard lists open gaps or no `State: DONE` line is written (a bounded number of times per commit), and holds DONE while the server, environment or ship gate is RED or missing on the current commit. Elsewhere, asks once while `clone/NOW.md` lists open work |
 | `subagent_stop.py` (end of a subagent's turn) | Holds a build or task unit that stops with its work unfinished while the run has room |
 | `pre_compact.py` (before compaction) | Tells the compaction what the build must keep |
 
 `build_hold.py`, `guides.py`, `holds.py`, `opening.py` and `worklist.py` are shared modules that these hooks
 import. Holds release after a fixed number of refusals or at the run's finish clock, with two exceptions: the
-privacy hold and the empty-task-set hold on `State: DONE` stay until the problem is fixed or the run nears its
+gates hold and the empty-task-set hold on `State: DONE` stay until the problem is fixed or the run nears its
 stated limit.
 
 </details>
@@ -297,33 +295,25 @@ stated limit.
 | `check_tasks.py`, `task_lint.py` | Task validity, and static lint against the task standard |
 | `check_ui_text.py`, `fidelity.py` | Interface text against the recordings; each screen paired with its recorded frame (text recall, layout, SSIM, a side-by-side review sheet) |
 | `milestones.py` | 2 to 20 model-free milestones per task, for episode progress summaries |
-| `deid_scan.py`, `carry_over.py`, `brand_scan.py`, `served_scan.py`, `git_hooks.py` | Personal data, identifiers and brand names in everything that ships |
+| `ship_check.sh`, `git_hooks.py` | What ships: no never-ship path is tracked, no recorded frame is copied into the app, and no API key, token or private key is in the tree or its history |
 | `run_episode.py` | Runs one agent episode against the clone and writes its trajectory |
 | `rank_check.py` | With the original app or a test instance of it: does the clone order agents the way the original does |
 | `done_check.py`, `validation_report.py` | The done gate, and `clone/VALIDATION.md` (one row per check, with its newest log) |
 
-The skills' `scripts/` folders also hold build-orchestration helpers: the scoreboard, fan-out briefs, status, scrub
-and gates. Most scripts print their usage with `--help`; `served_scan.py` takes no arguments.
+The skills' `scripts/` folders also hold build-orchestration helpers: the scoreboard, fan-out briefs, status
+and gates. Most scripts print their usage with `--help`.
 
 </details>
 
 Usage details, every hook and the limits are also in [`bench-clone/README.md`](bench-clone/README.md).
 
-## Personal data
+## Data in the recordings
 
-Recordings of clinical software may show real people, so nothing the plugin ships may contain their data. "Ships"
-covers every tracked file and the whole git history, the exported tree and the deployed site, and every screenshot
-sent to an episode model.
-
-Scripts enforce this. `deid_scan.py` checks the values the user lists, `carry_over.py` checks identifiers that the
-recordings' OCR shows, `git_hooks.py` runs the same scan on every commit and fails closed, and `surrogates.py`
-generates consistent replacement data in reserved formats. The `phi-reviewer` agent then reads only what ships,
-never the recordings: a single-session build runs it once the fidelity review closes, and any other build should
-run it before a first public release.
-
-The scripts are a floor, not a guarantee: OCR misses handwriting, faces and barcodes, and quasi-identifiers need a
-person. If a model reads recordings with real patient data, the user's organization needs an agreement that covers
-it. The plugin does not make a deployment HIPAA-compliant.
+A clone copies every recorded value exactly as the frames show it, so everything it ships (tracked files, git
+history, the served app and the screenshots sent to an episode model) carries those values. Screen2Bench does not
+de-identify, mask or replace them. Record synthetic or de-identified test data, or data you are authorized to
+reproduce; the HealthAdminBench applications hold only synthetic data. If a model reads recordings with real patient
+data, your organization needs an agreement that covers it.
 
 ## Tests
 
@@ -333,7 +323,7 @@ python3 -m playwright install chromium
 python3 -m pytest -q tests
 ```
 
-- **Coverage.** 168 test files cover the hooks, the check and release scripts, and the episode runner, with no
+- **Coverage.** 158 test files cover the hooks, the check and release scripts, and the episode runner, with no
   network access or model calls.
 - **Planted defects.** Integration tests serve a small fixture app with planted defects (`tests/fixtures/zoo`,
   catalogued in its `DEFECTS.md`). They check that the scripts go RED on each planted defect and GREEN on the clean
@@ -349,8 +339,6 @@ python3 -m pytest -q tests
 <br>
 
 - Some tests in 9 files run only when `BENCH_CLONE_ARCHIVE` points at a private archive of past builds.
-- One test in `tests/test_brand_scan.py` runs only when `tests/data/brands_r3.txt`, a list of real names kept out of
-  this repository, is present.
 - One check in `tests/test_holds.py` runs only when `BENCH_CLONE_DRIVER` points at an external build driver.
 - One regression test runs only when `BENCH_CLONE_RETRO_TRANSCRIPT` points at a private session transcript.
 
@@ -362,6 +350,10 @@ python3 -m pytest -q tests
   with identical behaviour: apart from `plugin.json` and the README, every non-Python file is byte-identical, and
   every Python file is the same code apart from comments and docstrings (checked by comparing syntax trees with the
   frozen tree, which is not part of this repository). 0.56.1 and 0.56.2 change documentation and metadata only.
+- **0.59.0 and 0.59.1.** 0.59.0 is 0.56.0 with the personal-data hiding removed (the replacement data, the
+  personal-data scans and holds, and the `phi-reviewer` agent), so recorded values ship verbatim; 0.59.1 fixes three
+  checks that reported working screens as missing. 0.57 and 0.58 were development versions and were never released.
+  The Results above were measured on 0.56.0, not on 0.59.
 - **[CHANGELOG.md](CHANGELOG.md)** records every version and what it changed.
 - **[PROVENANCE.md](PROVENANCE.md)** records which checks came from the development loop.
 
@@ -392,7 +384,7 @@ once the paper is public.
   author  = {Maheshwari, Yash},
   title   = {Screen2Bench (bench-clone): a Claude Code plugin that turns screen recordings of a web app
              into a benchmark environment for computer-use agents},
-  version = {0.56.2},
+  version = {0.59.1},
   year    = {2026},
   url     = {https://github.com/som-shahlab/screen2bench}
 }

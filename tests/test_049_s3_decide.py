@@ -15,7 +15,7 @@ def test_the_builder_brief_and_agent_say_when_partial_applies_and_what_to_decide
         b = fanout.brief(Path("/w"), "build-g1", [], {}, {}, {}, 9121, fix, d={})
         assert '"decided"' in b and '"seed"' in b
         assert "`partial` ONLY when a type of yours has no code" in b
-        assert "surrogate of the recorded shape" in b and "field, screen and frame" in b
+        assert "a missing seed field (the recorded value, verbatim)" in b and "field, screen and frame" in b
     md = (BC / "agents" / "builder.md").read_text()
     assert "`partial` only when a type of yours has no code" in md and "`decided`" in md and "`seed`" in md
 

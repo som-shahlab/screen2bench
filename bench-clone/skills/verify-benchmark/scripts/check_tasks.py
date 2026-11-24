@@ -1201,7 +1201,7 @@ def rule_findings(root: Path, fit: list[dict], seed, cfg: dict, full: bool, walk
     except Exception:  # noqa: BLE001 - no readable task source: every task is the build's own
         ported = {}
     frames = tr.frame_texts(root)
-    forms, data, records = (tr.recorded_forms(root), tr.data_text(root), tr.data_records(root)) if frames else (None, '', [])
+    forms, data, records = (None, tr.data_text(root), tr.data_records(root)) if frames else (None, '', [])  # values as recorded
     walks = walks or {}
     for t in map(dict, fit):   # a copy: the rules annotate the task dicts they read
         tid, w = t['id'], walks.get(t['id']) or {}

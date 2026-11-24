@@ -30,14 +30,15 @@ Starts the clone with the contract's `start` command on a free port, then runs:
   inert         (--fast too) a recorded form primary button that does nothing while its label names a screen the clone
                 builds: RED naming that screen; a link-drawn value whose field names one: WARN (dead_controls.py
                 --inert); a timeout or crash: WARN
-  privacy_gate  deid_scan (tree + history), carry_over, surrogate origin, secrets (in parallel with the rest);
+  ship          ship_check (never-ship paths tracked, pasted recording frames, secrets in tree + history; in parallel
+                with the rest);
   text coverage recorded interface strings the code lacks, per screen (text_coverage.py; WARN only, never RED).
 --fast runs walk_golden --changed only (the goldens a change touched): for the loop of fixing a task. A full check
 runs every step again (several minutes), so run it once at the end of a stage, not after each fix,
 and run in the background (Bash run_in_background) while you keep building, and act on its result when it reports (it stays under 9.5 minutes). Re-run it only after a commit that changed what its REDs measure.
 Prints every RED step (most blocking first), the coverage lines (and every waiver, which the status file must list as UNVERIFIED), then
 `RESULT: GREEN|RED head <sha>`. The same lines go to clone/evidence/quick-<HEAD>.txt, which next.py reads. A dirty
-tree is checked as it is; in a full check its privacy_gate is RED (commit first). That result, like a --fast one, goes
+tree is checked as it is; in a full check its ship step is RED (commit first). That result, like a --fast one, goes
 to quick-<HEAD>-dirty.txt (-fast.txt) and does not count as HEAD's check. Exit 0 only on GREEN.
 """
 from __future__ import annotations
@@ -379,7 +380,7 @@ def review_open(root: Path, full: bool = False) -> list[str]:
     deferred = sum(ln.startswith("- [-]") for ln in open_)
     return [f"review: {len(open_)} of {len(items)} critic items in clone/private/review/diffs_*.md are open"
             + (f" ({deferred} marked `- [-]` with no allowed reason)" if deferred
-               else "") + ": apply each and mark it `- [x]`, or mark it `- [-] <why>` with <why> starting \"data value\", "
+               else "") + ": apply each and mark it `- [x]`, or mark it `- [-] <why>` with <why> starting "
             "\"already right\", \"already applied\", \"not in the recording\" or \"frame pairing defect\" (anything else, "
             "such as not built, not implemented or deferred, keeps it open); missing regions, controls and icons, and colours, are where clones drift from their "
             "recordings most. Read every diffs file"]
@@ -389,7 +390,7 @@ def next_lines(verdict: str, fast: bool, review: str, same: str, dirty: bool = F
                reach_red: bool = False) -> list[str]:
     """The closing next: lines of a RED check. review: "" (no review RED), "not run" or "open" (items unmarked)."""
     out = []
-    if dirty and not fast:  # f20 PA piped checks through tail and lost the mid-output privacy line
+    if dirty and not fast:  # f20 PA piped checks through tail and lost the mid-output gate line
         out.append(f"next: commit (bash {V / 'commit_units.sh'} <name> <the folders you changed>) before the next "
                    "full check: a full check on uncommitted files never counts.")
     if verdict != "GREEN" and not fast and same:
@@ -398,13 +399,13 @@ def next_lines(verdict: str, fast: bool, review: str, same: str, dirty: bool = F
                    "that changed what these REDs measure. Fix the code they name (the reach lines say what a click must "
                    "do) and check it with --fast; a RED that does not move after three fixes changes method "
                    "(references/screen-loop.md)." +
-                   (" Never privacy_gate on uncommitted files: commit." if dirty else ""))
+                   (" Never run the ship step on uncommitted files: commit." if dirty else ""))
     if verdict != "GREEN" and not fast:  # a full check re-run on the same REDs repeats minutes of work
         out.append("next: fix the REDs, checking each fix with --fast (goldens and evals, about a minute). Re-run the "
                    "full check (run in the background (Bash run_in_background) while you keep building, and act on its result when it reports) only after a commit that changed what its REDs measure. "
                    "A RED you tried and could not close goes under UNVERIFIED in STATUS.md "
                    "with the attempts." +
-                   (" Never privacy_gate on uncommitted files: commit." if dirty else "") +
+                   (" Never run the ship step on uncommitted files: commit." if dirty else "") +
                    (" A reach RED is a screen an agent cannot find: try a fix (the click sets the "
                     "screen's route, or the control that opens it moves into the first 720 px) before listing it." if reach_red else ""))
     if review and not fast:
@@ -737,11 +738,9 @@ def main(argv=None) -> int:
     tasks = sorted(json.loads(p.read_text()).get("id", p.stem) for p in (root / "clone" / "tasks").glob("*.json"))
     port = a.port or free_port(cfg, root)
     base = f"http://127.0.0.1:{port}"
-    # de-identification happens at commit (the pre-commit scrub): a privacy verdict on uncommitted files sends the
-    # builder renaming values by hand (11-08 live audit), so on a dirty tree the gate waits for the commit
-    priv = None if a.fast or dirty else subprocess.Popen(["bash", str(V / "privacy_gate.sh"), str(root)], cwd=root,
-                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                                env={**os.environ, "BENCH_RENDER_REQUIRED": "1"})
+    # the ship step reads the committed tree and its history, so on a dirty tree it waits for the commit
+    priv = None if a.fast or dirty else subprocess.Popen(["bash", str(V / "ship_check.sh"), str(root)], cwd=root,
+                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     srv = subprocess.Popen(f"{contract['start']} {port}", shell=True, cwd=root, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, start_new_session=True)
     results: dict[str, tuple[str, list[str]]] = {}
@@ -830,13 +829,12 @@ def main(argv=None) -> int:
         out, _ = priv.communicate(timeout=1800)
         m = RES.findall(out)
         pv = "GREEN" if priv.returncode == 0 and m and m[-1] == "GREEN" else "RED"
-        results["privacy_gate"] = (pv, [f"privacy_gate: {ln}" for ln in out.splitlines()  # whole lines
+        results[stage.SHIP_STEP] = (pv, [f"{stage.SHIP_STEP}: {ln}" for ln in out.splitlines()  # whole lines
                                         if pv == "RED" and (ln.lstrip().startswith(("RED", "fix:")) or ln.startswith("RESULT"))])
     if dirty and not a.fast:
-        # a dirty tree means privacy_gate cannot run, so a dirty full check is RED, never a SKIP to finish on
-        results["privacy_gate"] = ("RED", ["privacy_gate: RED not run on uncommitted files: the commit hook de-identifies "
-                                           "at commit. Commit (commit_units), then run quick_check (run in the background (Bash run_in_background) while you keep building, and act on its result when it reports); never rename "
-                                           "or shift values by hand"])
+        # a dirty tree means the ship step cannot run, so a dirty full check is RED, never a SKIP to finish on
+        results[stage.SHIP_STEP] = ("RED", [f"{stage.SHIP_STEP}: RED not run on uncommitted files: it reads the committed "
+                                            "tree. Commit (commit_units), then run quick_check (run in the background (Bash run_in_background) while you keep building, and act on its result when it reports)"])
     verdict = "RED" if any(v == "RED" for v, _ in results.values()) else "GREEN"  # a WARN never blocks
     lines = warn + [f"{k}: {v}" + (f" ({secs[k]:.0f}s)" if k in secs else "") for k, (v, _) in results.items()]
     lines += [ln for _, (_, ls) in results.items() for ln in ls]
@@ -854,9 +852,9 @@ def main(argv=None) -> int:
     # decision_gaps is not printed: it pushed evals onto tasks whose goals fix no decision; a check that
     # wrong runs must fail covers the real risk
     tag = head + ("-fast" if a.fast else "") + ("-dirty" if dirty else "")
-    scope = ("--fast: walk_golden --changed with the contract's eval, ui_text on the routes, inert controls, the look of single-screen types; the contract's golden replay, check_env, stub, look of the rest, style, reach, states, privacy_gate and text "
+    scope = ("--fast: walk_golden --changed with the contract's eval, ui_text on the routes, inert controls, the look of single-screen types; the contract's golden replay, check_env, stub, look of the rest, style, reach, states, " + stage.SHIP_STEP + " and text "
              "coverage not run" if a.fast else "quick_check: check_env, seed, walk_golden, contract, stub, look, style, reach, "
-             "states, privacy_gate, text coverage, ui_text, inert controls; route fidelity and the full control sweep not run")
+             "states, " + stage.SHIP_STEP + ", text coverage, ui_text, inert controls; route fidelity and the full control sweep not run")
     ev = root / "clone" / "evidence"
     rv = results.get("review", ("", []))[1] if stage_now(root) in (None, 4) else []  # stage 4's review only
     review = ("not run" if any("has not run" in r for r in rv) else "open") if rv else ""
@@ -897,7 +895,7 @@ def same_head(root: Path) -> tuple[int, list[str]] | None:
 
 # what the builder reads: the verdict first, one line per RED step in the order that decides scorability
 # (every RED step, no line cap); every detail stays in the evidence file, so the output stays short
-ORDER = ("server", "tasks", "walk_golden", "contract", "check_tasks", "check_env", "privacy_gate", "recorded_screens",
+ORDER = ("server", "tasks", "walk_golden", "contract", "check_tasks", "check_env", stage.SHIP_STEP, "recorded_screens",
          "reach", "review", "inert",
          "seed", "ui_text", "look", "look_single", "stub", "style", "states")
 

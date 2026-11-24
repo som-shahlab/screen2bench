@@ -34,7 +34,7 @@ def tesseract_boxes(path: Path) -> list[tuple[str, tuple[float, float, float, fl
     g = Image.open(path).convert("L")
     k = 2 if max(g.size) <= 2048 else 1
     up = (lambda im: im.resize((im.width * k, im.height * k), Image.LANCZOS)) if k > 1 else (lambda im: im)
-    g, plain = up(g), up(ImageOps.autocontrast(g))  # autocontrast first, as deid_scan's own 2x pass
+    g, plain = up(g), up(ImageOps.autocontrast(g))  # autocontrast first, then the 2x pass
     ink = ImageChops.difference(g, g.filter(ImageFilter.MedianFilter(21))).point(lambda v: 0 if v > 48 else 255)
     passes = []
     with tempfile.TemporaryDirectory() as td:

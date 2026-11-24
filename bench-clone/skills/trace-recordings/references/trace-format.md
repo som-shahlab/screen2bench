@@ -5,10 +5,10 @@ One JSON object per line in `clone/trace/<video>.jsonl`. Each draft line is one 
 | Field | How to fill it |
 |---|---|
 | `screen` | Screen id before the action, from `clone/trace/screens.md`. For a genuinely new screen, use a new id and list it in your report; the orchestrator adds it to `screens.md`. |
-| `observation` | One sentence: what is visible and relevant (selected row, open dialog, field values), aliases only. |
+| `observation` | One sentence: what is visible and relevant (selected row, open dialog, field values), values as recorded. |
 | `action.type` | `click`, `double_click`, `right_click`, `type`, `key`, `scroll`, `drag`, `select`, `hover` (a tooltip or preview opens with no click: keep the line when the tooltip shows content the clone must render), `wait`, or `none` (state changed with no visible action; say what is unknown in `notes`). There is no URL action: agents don't type URLs. |
 | `action.target` | The control's visible label exactly as rendered ("Ship order", not "the ship button"). |
-| `action.text` / `action.key` | For `type` and `key` actions. Aliases only. |
+| `action.text` / `action.key` | For `type` and `key` actions, exactly as typed. |
 | `expectation.screen` | Screen id after the action. |
 | `expectation.changes` | 1–4 short, visible, checkable effects: `"dialog 'Ship order' opens"`, `"row R2 status shows Shipped"`. Never an intention ("user wants to send"). |
 | `source` | `eventlog` (from a click log), `human` (unambiguous in the frames), `inferred` (best guess). |

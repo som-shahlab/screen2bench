@@ -85,7 +85,7 @@ def test_dirty_tree_is_checked_with_a_warn_and_fast_runs_changed_goldens_only(tm
                        capture_output=True, text=True, timeout=300)
     out = r.stdout + r.stderr
     assert r.returncode != 2 and "WARN dirty:" in out and "file(s) not committed" in out, out
-    assert "walk_golden:" in out and "contract:" not in out and "check_env:" not in out and "privacy_gate:" not in out, out
+    assert "walk_golden:" in out and "contract:" not in out and "check_env:" not in out and "ship:" not in out, out
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "--short=7", "HEAD"], capture_output=True,
                           text=True).stdout.strip()
     ev = root / "clone" / "evidence"
@@ -188,7 +188,7 @@ def test_review_open_items_are_red_until_marked(tmp_path):
     d.mkdir(parents=True)
     assert quick_check.review_open(tmp_path) == []
     (d / "diffs_A.md").write_text("## T01 s001 /\n- tab row A, B | A | app/x.js\n- no visible difference\n"
-                                  "- [x] header 40px | 32px | app.css\n- [-] a data value | x | -\n")
+                                  "- [x] header 40px | 32px | app.css\n- [-] badge colour | x | - already right\n")
     red = quick_check.review_open(tmp_path)
     assert len(red) == 1 and red[0].startswith("review: 1 of 3")
     (d / "diffs_A.md").write_text("- [x] tab row A, B | A | app/x.js\n")
@@ -198,7 +198,7 @@ def test_review_open_items_are_red_until_marked(tmp_path):
 
 @pytest.mark.parametrize("line,is_open", [
     ("- [x] header 40px | 32px | app.css", False),
-    ("- [-] patient name | other name | - a data value", False),
+    ("- [-] patient name | other name | - a data value", True),   # c22: a recorded value shown differently is a fidelity item
     ("- [-] Pending orders column | none | x - already right", False),   # a label word is not a deferral
     ("- [-] status Unverified badge | none | x - not in the recording", False),
     ("- [-] deferred, not in this pass, UNVERIFIED", True),
@@ -216,7 +216,7 @@ def test_review_open_items_are_red_until_marked(tmp_path):
     ("- [-] seed lacks these rows, so left unbuilt | Payments table missing", True),
     ("- [-] TODO later | Toolbar icons missing", True),
     ("- [-] already applied on the shared header | Header band colour", False),
-    ("- [-] data value: the recording's open question count differs | Badge shows 3", False),
+    ("- [-] data value: the recording's open question count differs | Badge shows 3", True),
     ("- [-] not in the recording: the frame shows another record, out of scope | Status chip colour", False),
     ("- tab row A, B | A | app/x.js", True),
     ("- no visible difference", False),
@@ -296,7 +296,7 @@ def test_the_review_gets_its_own_advisory_next_line(fast, review, same, want):
 
 @pytest.mark.parametrize("fast,want", [(False, 2), (True, 0)])
 def test_a_dirty_full_check_ends_by_saying_commit_first(fast, want):
-    """A build that pipes the full check through tail loses the mid-output privacy line, so the commit instruction
+    """A build that pipes the full check through tail loses the mid-output gate line, so the commit instruction
     sits in the next: lines, above RESULT."""
     import quick_check
     out = quick_check.next_lines("RED", fast, "", "", dirty=True)
@@ -345,18 +345,18 @@ def test_summary_shows_every_red_step_whole_verdict_first_scorability_order(tmp_
 
 
 @pytest.mark.parametrize("now,gate,first,later", [
-    (1, True, "stage 1: fix privacy_gate first (hard gates", "later stages (not now): look"),
+    (1, True, "stage 1: fix ship first (hard gates", "later stages (not now): look"),
     (2, False, "stage 2: its hard gates are GREEN (other REDs are a to-do list)", "later stages (not now): look"),
     (4, False, "stage 4: its hard gates are GREEN", None),
 ])
 def test_summary_names_the_hard_gates_and_lists_the_rest_as_to_dos(tmp_path, now, gate, first, later):
-    """Only the server, reset and privacy decide; walk_golden and
+    """Only the server, reset and ship decide; walk_golden and
     reach REDs are listed, never "fix first"; a later stage's RED (look before stage 4) is not a to-do yet."""
     (tmp_path / "clone" / "private").mkdir(parents=True)
     res = {"walk_golden": ("RED", ["walk_golden: RED t1"]), "reach": ("RED", ["reach: RED s002"]),
            "look": ("RED", ["look: RED mean low"]), "server": ("GREEN", [])}
     if gate:
-        res["privacy_gate"] = ("RED", ["privacy_gate: RED a name"])
+        res["ship"] = ("RED", ["ship: RED a name"])
     out = quick_check.summary(res, "RED", ["RESULT: RED head abc"], tmp_path / "q.txt", tmp_path, now=now)
     assert out[1].startswith(first), out
     assert (later in out) if later else not any(ln.startswith("later stages") for ln in out), out

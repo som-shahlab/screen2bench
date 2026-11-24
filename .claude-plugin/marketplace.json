@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Marketplace for the bench-clone plugin (screen recordings to benchmark environments).",
-    "version": "0.56.2"
+    "version": "0.59.1"
   },
   "plugins": [
     {
       "name": "bench-clone",
       "source": "./bench-clone",
-      "description": "Turn screen recordings of a healthcare web app into a de-identified, resettable clone with tasks, deterministic evals and checks for computer-use agents."
+      "description": "Turn screen recordings of a healthcare web app into a resettable clone with tasks, deterministic evals and checks for computer-use agents."
     }
   ]
 }

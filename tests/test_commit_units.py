@@ -1,5 +1,5 @@
 """commit_units.sh: parallel units commit their own files in one shared checkout, under a lock, through the
-personal-data hooks, and never sweep in a file someone else staged."""
+secrets hooks, and never sweep in a file someone else staged."""
 from __future__ import annotations
 
 import os
@@ -87,17 +87,6 @@ def test_foreign_owned_path_is_refused(proj, owned):
     assert git(proj, "rev-parse", "HEAD") == head and git(proj, "diff", "--cached", "--name-only") == ""
 
 
-@pytest.mark.parametrize("plant", ["patient Quarringford, H. called\n", "MRN: 40417733\n"])
-def test_planted_identifier_is_blocked_by_the_deid_hook(proj, plant):
-    (proj / "app" / "screens" / "a.js").write_text(f"// {plant}")
-    head = git(proj, "rev-parse", "HEAD")
-    r = cu(proj, "screen-a", "app/screens/a.js")
-    assert r.returncode == 1 and r.stdout.startswith("REFUSED personal-data hook blocked the commit"), r.stdout
-    assert "Quarringford" not in r.stdout and "40417733" not in r.stdout  # names the place, never the value
-    assert git(proj, "rev-parse", "HEAD") == head
-    assert git(proj, "diff", "--cached", "--name-only") == ""  # the index is put back for the next unit
-
-
 @pytest.mark.parametrize("tamper", ["edited", "marker-only", "missing"])
 def test_refuses_hooks_that_are_not_exactly_git_hooks_output(proj, tamper):
     h = proj / ".git" / "hooks" / "pre-commit"
@@ -173,7 +162,7 @@ def test_planted_api_key_is_refused_without_echoing_it(proj):
     (proj / "app" / "screens" / "a.js").write_text(f"const ok = 1;\nconst key = '{FAKE_KEY}';\n")
     head = git(proj, "rev-parse", "HEAD")
     r = cu(proj, "screen-a", "app/screens/a.js")
-    assert r.returncode == 1 and r.stdout.startswith("REFUSED personal-data hook blocked the commit"), r.stdout
+    assert r.returncode == 1 and r.stdout.startswith("REFUSED secrets hook blocked the commit"), r.stdout
     assert "app/screens/a.js:2: API key (sk-ant-...)" in r.stdout
     assert "sk-ant-api03" not in r.stdout + r.stderr and FAKE_KEY[13:] not in r.stdout + r.stderr
     assert git(proj, "rev-parse", "HEAD") == head and git(proj, "diff", "--cached", "--name-only") == ""
@@ -199,10 +188,10 @@ def test_full_scan_finds_an_api_key_in_history(proj):
     f.write_text("const key = process.env.KEY;\n")
     git(proj, "add", "app/screens/a.js")
     git(proj, "commit", "-q", "-m", "key removed")
-    r = subprocess.run([sys.executable, str(SCRIPTS / "deid_scan.py")], cwd=proj, capture_output=True, text=True,
-                       timeout=300)
-    out = r.stdout + r.stderr + "".join(p.read_text() for p in (proj / "clone" / "evidence").glob("deid_scan-*.log"))
-    assert r.returncode == 1 and "app/screens/a.js:1: API key (sk-ant-...)" in out, r.stdout
+    r = subprocess.run([sys.executable, str(SCRIPTS / "ship_check.py"), "secrets"], cwd=proj, capture_output=True,
+                       text=True, timeout=300)
+    out = r.stdout + r.stderr
+    assert r.returncode == 1 and "app/screens/a.js, anthropic-key (git history" in out, r.stdout
     assert FAKE_KEY[13:] not in out
 
 
@@ -211,7 +200,7 @@ def test_hooks_check_is_red_when_the_key_matcher_misses(proj, tmp_path):
     import shutil
     copy = tmp_path / "scripts"
     shutil.copytree(SCRIPTS, copy, ignore=shutil.ignore_patterns("__pycache__"))
-    d = copy / "deid_scan.py"
+    d = copy / "ship_check.py"
     d.write_text(d.read_text().replace('SECRET = re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")',
                                        'SECRET = re.compile(r"sk-ant-[A-Za-z0-9_-]{200,}")'))
     run = lambda *a: subprocess.run([sys.executable, str(copy / "git_hooks.py"), *a], cwd=proj, capture_output=True,
@@ -219,23 +208,6 @@ def test_hooks_check_is_red_when_the_key_matcher_misses(proj, tmp_path):
     out = run("install")
     assert "RESULT: RED" in out and "missed a fake key" in out, out
     assert "RESULT: RED" in run("check")
-
-
-@pytest.mark.parametrize("version, kept", [("4", False), ("5", False), ("6", True)])  # 6: fuzzy vowel-swap rule
-def test_ocr_cache_from_before_the_key_matcher_is_discarded(tmp_path, version, kept):
-    """A "clean" OCR verdict cached before the API-key matcher existed (cache version 4) is not reused."""
-    import hashlib
-    import json
-    tbytes = b"Quarringford\n"
-    cache = tmp_path / "clone" / ".cache" / "deid_ocr_clean.json"
-    cache.parent.mkdir(parents=True)
-    key = hashlib.sha256(tbytes + version.encode()).hexdigest()
-    cache.write_text(json.dumps({"key": key, "clean": ["d" * 64]}))
-    code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import deid_scan; "
-            "print(len(deid_scan.Scanner(Path(sys.argv[2]), None, sys.argv[3].encode()).clean))")
-    r = subprocess.run([sys.executable, "-c", code, str(SCRIPTS), str(tmp_path), tbytes.decode()],
-                       capture_output=True, text=True, timeout=60)
-    assert r.stdout.strip() == ("1" if kept else "0"), r.stdout + r.stderr
 
 
 def test_a_plain_rm_is_committed_as_a_deletion_without_a_git_usage_dump(proj):

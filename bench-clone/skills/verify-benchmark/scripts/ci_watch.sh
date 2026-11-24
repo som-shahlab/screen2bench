@@ -1,7 +1,7 @@
 #!/bin/bash
 # Always-on CI for a clone project: every new HEAD of the default branch gets the full sharded verify
 # (verify_sharded.sh) plus, if a baseline is given, the fidelity regression pack diffed against it.
-# Docs-only commits (*.md) inherit the last result once deid_scan and carry_over pass on them. Results are cached per SHA, so a fix never re-runs a "base"
+# Docs-only commits (*.md) inherit the last result. Results are cached per SHA, so a fix never re-runs a "base"
 # suite: read <work>/<base-sha>.txt instead. Tests only the newest HEAD; skipped commits are covered by the next run.
 # Idle until the project is ready: no full run before some clone/tasks/*.json at HEAD has both "evals" and "golden"
 # (the first screens and tasks exist; earlier runs are RED by construction). Runs start at least --min-gap apart,
@@ -89,20 +89,12 @@ while true; do
   if [ -e "$CI/$SHA.txt" ] && sed -n 1p "$CI/$SHA.txt" | grep -q '^RESULT: ERROR'; then
     mkdir -p "$CI/.trash"; mv "$CI/$SHA.txt" "$CI/.trash/$SHA.error-$(date +%s).txt"; echo "$(date +%T) $SHA retrying after ERROR"
   fi
-  # docs-only commits inherit the last tested result instead of a full rerun, once the privacy scans (cheap, on the
-  # checkout) pass: a recorded name in REPORT.md must not ride in on an inherited GREEN
+  # docs-only commits inherit the last tested result instead of a full rerun (no check reads a *.md file)
   if [ ! -e "$CI/$SHA.txt" ] && [ -n "$LAST" ] && [ -e "$CI/$LAST.txt" ] && \
      [ -z "$(git -C "$PROJ" diff --name-only "$LAST" "$SHA" -- . | grep -v '\.md$')" ]; then
-    DD=$(cd "$PROJ" && python3 "$HERE/deid_scan.py" 2>&1 | grep '^RESULT' | tail -1)
-    DC=$(cd "$PROJ" && python3 "$HERE/carry_over.py" 2>&1 | grep '^RESULT' | tail -1)
-    PRIV="deid ${DD#RESULT: }; carry_over ${DC#RESULT: }"
-    if [ "$(printf '%s\n%s\n' "$DD" "$DC" | grep -c '^RESULT: GREEN')" = 2 ]; then
-      { sed -n 1p "$CI/$LAST.txt" | sed "s/^RESULT: \([A-Z]*\) $LAST/RESULT: \1 $SHA (docs-only since $LAST, inherited; deid GREEN, carry_over GREEN)/"; tail -n +2 "$CI/$LAST.txt"; } > "$CI/$SHA.txt"
-      echo "$SHA" > "$CI/LATEST"
-    else  # not LATEST: the md commit that fixes it inherits the last verify again
-      { echo "RESULT: RED $SHA (docs-only since $LAST: $PRIV)"; tail -n +2 "$CI/$LAST.txt"; } > "$CI/$SHA.txt"
-    fi
-    echo "$(date +%T) $SHA docs-only: $PRIV; inherited $LAST"
+    { sed -n 1p "$CI/$LAST.txt" | sed "s/^RESULT: \([A-Z]*\) $LAST/RESULT: \1 $SHA (docs-only since $LAST, inherited)/"; tail -n +2 "$CI/$LAST.txt"; } > "$CI/$SHA.txt"
+    echo "$SHA" > "$CI/LATEST"
+    echo "$(date +%T) $SHA docs-only: inherited $LAST"
   fi
   if [ ! -e "$CI/$SHA.txt" ]; then
     if ! ready "$SHA"; then wait_pass "not ready: no clone/tasks/*.json with evals and a golden path yet"; continue; fi

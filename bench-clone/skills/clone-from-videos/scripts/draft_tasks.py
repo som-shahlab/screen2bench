@@ -4,8 +4,8 @@ briefs quote the drafts' golden steps, so each unit knows which of its controls 
 
 usage: draft_tasks.py <project> [--force]
 
-Reads clone/private/steps/<video>.md (brief.py writes it: one numbered line per recorded step, values masked to their
-kind) and writes clone/private/drafts/wf-<slug>.json (never committed) for every workflow recording: one golden
+Reads clone/private/steps/<video>.md (brief.py writes it: one numbered line per recorded step, a value as its
+kind and the recorded value) and writes clone/private/drafts/wf-<slug>.json (never committed) for every workflow recording: one golden
 placeholder and one step_by_step line per recorded step, with "provenance" listing the recorded step number behind
 each step_by_step line (agents read step_by_step, so the citation stays out of its text), plus an eval stub per
 recorded value, per row the recording removes from a list and per record action a notice confirms. Every name or
@@ -28,7 +28,7 @@ from brief import MARK, NOTICE_MARK, STEP_EVENTS, misread_hits  # noqa: E402  th
 LINE = re.compile(r"^(\d+)\. t=(\d+)s · (.*)$")
 IMAGE = re.compile(r"^steps_.+\.jpg #\d+$")
 OPTION = re.compile(r"the option or text '(.+)'$")
-FREE = re.compile(r"free text \((\d+) words\)$")
+FREE = re.compile(r"free text \((\d+) words\)(?: '.*')?$")
 SEARCH = re.compile(r"^(search|find|filter)\b", re.I)   # a query box (label starts so): its text narrows a list, nothing saves it
 # a dialog the recording opens to attach a document, read from the UI's own words in its title
 ATTACH = re.compile(r"\b(?:attach(?:es|ed|ing|ments?)?|upload(?:s|ed|ing)?)\b", re.I)
@@ -102,7 +102,7 @@ def action(s: dict, prev_screen: str) -> tuple[dict | None, dict | None, str]:
         field = ctl or "TODO: the field's label"
         kind = what.split(" got ", 1)[1]
         if SEARCH.match(field) and not OPTION.search(what):   # no eval stub: a query is never saved, so an eval on it would read nothing
-            return (todo(f"type the query in {field} (the value from the goal or a screen; the recording masks it)",
+            return (todo(f"type the query in {field}: {kind} (the recorded value, or the goal's when it names another)",
                          "fill", field=field), None, f"{on}: search with {field}.")
         stub = {"type": "jmespath", "query": f"TODO: the state path {field} is saved to", "expected_value": "TODO: from the golden end state",
                 "why": f"the recording sets {field} ({kind})"}
@@ -115,7 +115,7 @@ def action(s: dict, prev_screen: str) -> tuple[dict | None, dict | None, str]:
         if fm and int(fm.group(1)) >= RUBRIC_WORDS:
             stub = {"type": "llm_judge", "rubric": f"TODO: what the {field} text must state",
                     "why": f"free text of {fm.group(1)} words"}
-        return (todo(f"enter {kind} in {field} (the value from the goal or a screen; the recording masks it)", "fill",
+        return (todo(f"enter {kind} in {field} (the recorded value, or the goal's when it names another)", "fill",
                      field=field), stub, f"{on}: enter {kind} in {field}.")
     if what.startswith(NOTICE_MARK):
         return (todo("the control that does the record action the notice confirms", "click"), NOTICE_STUB,

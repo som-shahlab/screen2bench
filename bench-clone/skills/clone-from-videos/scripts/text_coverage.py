@@ -2,8 +2,8 @@
 """text_coverage.py PROJECT [--packets DIR] [--json]: which recorded interface text the clone's code lacks. $0, seconds.
 
 The other direction from check_ui_text.py (which flags text the clone invented): for each screen packet, every
-checklist item of kind "ui" (headings, labels, tabs, buttons, column headers, empty states the recording shows; data is
-already masked) is looked up in the files the clone ships (git; not tools/, inputs, recordings, or clone/ other than
+checklist item of kind "ui" (headings, labels, tabs, buttons, column headers, empty states the recording shows; lines
+holding a record value are kind "data" and left out) is looked up in the files the clone ships (git; not tools/, inputs, recordings, or clone/ other than
 clone/tasks/), case, punctuation
 and HTML escapes ignored, the last word allowed to be a prefix (OCR cuts words at a frame edge). Prints the coverage
 and, worst screen first, the strings no file has, so one fix round can add them where the screen shows them.
@@ -55,41 +55,33 @@ def worded(text: str) -> bool:
         all(w.isdigit() or len(w) >= 3 or w in SHORT for w in words)
 
 
-def private_terms(root: Path) -> list[str]:
-    """Normalised personal-data terms: the confirmed file (config personal_data_file, what the scrub reads) plus the
-    draft's active entries (clone/private/pd_draft.json, not those marked for review). prep masks people as <PD> in
-    packets, but an organisation name can stay in a "ui" checklist string (one build: 3 of 1,647), and the
-    coverage list and the brief would ask the build to copy it."""
-    terms = []
+def record_terms(root: Path) -> list[str]:
+    """Normalised record terms: prep's cache (clone/private/record_terms.json), the entries not marked for review.
+    A record value (a name, an organisation) can still sit in a "ui" checklist string (one build: 3 of 1,647), and
+    the coverage list and the brief would ask the build to copy it as interface text. No cache, no terms."""
     try:
-        cfg = json.loads((root / "clone" / "config.json").read_text())
-        terms += [ln.strip() for ln in (root / cfg["personal_data_file"]).read_text().splitlines()
-                  if ln.strip() and not ln.strip().startswith("#")]
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    try:
-        d = json.loads((root / "clone" / "private" / "pd_draft.json").read_text())
-        terms += [k for k, v in d.items() if not (isinstance(v, dict) and v.get("review"))]
+        d = json.loads((root / "clone" / "private" / "record_terms.json").read_text())
+        terms = [k for k, v in d.items() if not (isinstance(v, dict) and v.get("review"))]
     except (OSError, ValueError, AttributeError):
-        pass
+        terms = []
     return sorted({t for k in terms if (t := norm(k))})
 
 
-def holds_private(text: str, private: list[str]) -> bool:
-    """True when the text contains a private term as whole words."""
+def holds_record(text: str, terms: list[str]) -> bool:
+    """True when the text contains a record term as whole words."""
     s = f" {norm(text)} "
-    return any(f" {t} " in s for t in private)
+    return any(f" {t} " in s for t in terms)
 
 
-def wanted(packets: Path, private: list[str] | None = None) -> dict[str, list[str]]:
+def wanted(packets: Path, terms: list[str] | None = None) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for p in sorted(packets.glob("*/packet.json")):
         try:
             items = json.loads(p.read_text()).get("checklist", [])
         except (OSError, ValueError):
             continue
-        texts = [str(i.get("text", "")) for i in items if i.get("kind") == "ui" and "<PD>" not in str(i.get("text", ""))]
-        keep = [t for t in dict.fromkeys(texts) if worded(t) and not holds_private(t, private or [])]
+        texts = [str(i.get("text", "")) for i in items if i.get("kind") == "ui"]
+        keep = [t for t in dict.fromkeys(texts) if worded(t) and not holds_record(t, terms or [])]
         if keep:
             out[p.parent.name] = keep
     return out
@@ -113,7 +105,7 @@ def rendered(texts: list[str], page_text: str) -> dict:
 
 def coverage(root: Path, packets: Path) -> dict:
     hay, per = haystack(root), {}
-    for sid, texts in wanted(packets, private_terms(root)).items():
+    for sid, texts in wanted(packets, record_terms(root)).items():
         miss = [t for t in texts if not found(t, hay)]
         per[sid] = {"total": len(texts), "missing": miss}
     total = sum(v["total"] for v in per.values())

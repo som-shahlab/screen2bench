@@ -19,6 +19,18 @@ LIST = ["Clinic Desk", "Search for a patient", "Sent to", "Assigned to reviewer"
 CHART = ["Clinic Desk", "Chart Summary", "Orders", "Notes", "Clear from Worklist"]
 
 
+class _NoValues:
+    """A Values that finds no record value in any line (the trace reads every line as interface text)."""
+    def spans(self, line):
+        return []
+
+    def key(self, line):
+        return line
+
+
+NO_VALUES = _NoValues()
+
+
 def project(tmp_path, frames):
     """frames: [(t, screen, [lines])] for one workflow recording 'S2_workflow_1' (text cache, no boxes)."""
     v = "S2_workflow_1"
@@ -35,7 +47,7 @@ def project(tmp_path, frames):
 
 def trace(tmp_path, frames):
     root, v, info = project(tmp_path, frames)
-    return brief.transcript(root, v, mask=lambda s: s, info=info, prep=brief._prep())
+    return brief.transcript(root, v, values=NO_VALUES, info=info, prep=brief._prep())
 
 
 def flow(end_list):
@@ -49,10 +61,10 @@ def test_a_notice_on_the_list_the_clear_returns_to_is_a_step_and_names_no_record
     ev = trace(tmp_path, flow(jitter))
     last = ev[-1]
     assert last["kind"] == "screen" and last["what"].startswith("opened s001; " + brief.NOTICE_MARK), last
-    assert "cleared from" in last["what"] and "Roe" not in last["what"] and "Jane" not in last["what"]
+    assert "'Jane Roe cleared from worklist'" in last["what"]   # c22: the notice reads as recorded
     note = [e for e in ev if e["kind"] == "notice"]
     value = next(e for e in ev if e["kind"] == "value" and "successfully" in e["what"])
-    assert [e["what"] for e in note] == [f"{brief.NOTICE_MARK} '... added successfully'" + brief.misread_mark("", brief.misread_key(value), 0)]
+    assert [e["what"] for e in note] == [f"{brief.NOTICE_MARK} 'Note added successfully'" + brief.misread_mark("", brief.misread_key(value), 0)]
     # the trace only adds: a notice the old trace also read as a field's value keeps that line, and the draft drops it
     d = draft_of(ev)
     assert len(dt.parse(md_of(ev))[2]) == len(ev)
@@ -78,10 +90,10 @@ def test_one_notice_read_again_or_split_by_ocr_is_logged_once(tmp_path):
     assert sum(brief.NOTICE_MARK in e["what"] for e in ev) == 1
 
 
-def test_notice_text_keeps_the_action_words_only():
-    assert brief.notice_text("Jane Roe cleared from worklist") == "... cleared from ..."
-    assert brief.notice_text("Note added successfully") == "... added successfully"
-    assert brief.notice_text("Fax sent successfully to Acme Supply") == "... sent successfully ..."
+def test_notice_text_is_the_recorded_notice():
+    assert brief.notice_text("Jane Roe cleared from worklist") == "Jane Roe cleared from worklist"
+    assert brief.notice_text("Note added successfully") == "Note added successfully"
+    assert brief.notice_text("Fax sent successfully to Acme Supply") == "Fax sent successfully to Acme Supply"
     assert brief.notice_text("Successfully saved") == "Successfully saved"
     assert brief.notice_text("Saved") == ""
 
@@ -236,7 +248,7 @@ def test_a_notice_scrolled_into_view_is_page_text_one_that_appears_in_place_is_a
         frames = {"f000": boxed(body), "f001": second}
         monkeypatch.setattr(brief, "_frame_lines", lambda root, video, prep, fr=frames: fr)
         root, v, info = project(tmp_path / name, [(0, "s009", body), (2, "s009", body)])
-        ev = brief.transcript(root, v, mask=lambda s: s, info=info, prep=brief._prep())
+        ev = brief.transcript(root, v, values=NO_VALUES, info=info, prep=brief._prep())
         assert any(e["kind"] == "notice" for e in ev) is want, name
 
 
@@ -244,12 +256,13 @@ def test_a_second_record_action_after_a_screen_change_or_with_other_words_is_its
     two_clears = [(0, "s001", LIST), (4, "s009", CHART), (6, "s009", CHART + ["Jane Roe cleared from worklist"]),
                   (8, "s010", CHART[:2] + ["Pharmacy"]), (10, "s010", CHART[:2] + ["Pharmacy",
                                                                                   "Sam Poe cleared from worklist"])]
-    assert sum("cleared from" in e["what"] for e in trace(tmp_path / "a", two_clears)) == 2
+    # value steps quote their line as recorded, so count the notice steps
+    assert sum(e["kind"] == "notice" and "cleared from" in e["what"] for e in trace(tmp_path / "a", two_clears)) == 2
     save_submit = [(0, "s009", CHART), (2, "s009", CHART + ["Request saved successfully"]), (4, "s009", CHART),
                    (6, "s009", CHART + ["Request submitted successfully"])]
     ev = trace(tmp_path / "b", save_submit)
     assert [e["what"].split("'")[1] for e in ev if e["kind"] == "notice"] == \
-        ["... saved successfully", "... submitted successfully"]
+        ["Request saved successfully", "Request submitted successfully"]
 
 
 def test_a_notice_never_takes_a_row_removal_stub_away():
@@ -312,7 +325,7 @@ def test_a_notice_that_nudges_the_page_a_few_px_is_a_notice(tmp_path, monkeypatc
     frames = {"f000": boxed(body), "f001": boxed(body, 4) + [("Note added successfully", (40, 520, 600, 540))]}
     monkeypatch.setattr(brief, "_frame_lines", lambda root, video, prep: frames)
     root, v, info = project(tmp_path, [(0, "s009", body), (2, "s009", body)])
-    assert any(e["kind"] == "notice" for e in brief.transcript(root, v, mask=lambda s: s, info=info, prep=brief._prep()))
+    assert any(e["kind"] == "notice" for e in brief.transcript(root, v, values=NO_VALUES, info=info, prep=brief._prep()))
 
 
 def test_a_notice_flickering_or_still_held_on_return_is_one_action(tmp_path):

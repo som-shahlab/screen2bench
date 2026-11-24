@@ -563,77 +563,6 @@ def frame_texts(root: Path) -> dict[str, str]:
     return out
 
 
-_MDY = re.compile(r"([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})")
-
-
-def recorded_forms(root: Path):
-    """value -> the forms the recording may show it in. The seed holds surrogates and shifted dates (scrub.py,
-    surrogates.py), the frames the recorded originals: each surrogate the build's maps (clone/private/surrogates-*.json)
-    know is put back to its recorded value, and a date is shifted back by the project's offset (date_shift.json) or a
-    record's own (the map's date pairs). Read here only, never printed, never written: the answer keeps the clone's value, so
-    privacy_gate and this check agree (otherwise every stated identifier or date reads RED, and the recorded value a
-    fix line asks for trips the privacy gate). A record's own shift comes from the map's (record, field, recorded,
-    shifted) date pairs, not by trying every record's offset (a seed can hold many)."""
-    import datetime as dt
-
-    def ymd(x: str):
-        x = _norm(x).strip(" .,;:")
-        d = _date(x)
-        if d is None and (m := _MDY.fullmatch(x)) and m.group(1) in _MONTHS:
-            d = (int(m.group(3)), _MONTHS.index(m.group(1)) + 1, int(m.group(2)))
-        try:
-            return dt.date(*d) if d else None
-        except ValueError:
-            return None
-    back, offs, pairs = {}, set(), {}
-    priv = root / "clone" / "private"
-    for f in sorted(priv.glob("surrogates-*.json")):
-        try:
-            d = json.loads(f.read_text())
-        except (OSError, ValueError):
-            continue
-        for m in (d.get("maps") or {}).values():
-            if isinstance(m, dict):
-                back.update({str(v).casefold(): str(k) for k, v in m.items() if len(str(v)) >= 3 and str(k) != str(v)})
-        for row in d.get("dates") or []:
-            if isinstance(row, list) and len(row) >= 4 and (a := ymd(str(row[2]))) and (b := ymd(str(row[3]))):
-                pairs.setdefault(b, set()).add(a)
-    try:
-        days = json.loads((priv / "date_shift.json").read_text()).get("days")
-        offs |= {days} if isinstance(days, int) and not isinstance(days, bool) else set()
-    except (OSError, ValueError, AttributeError):
-        pass
-    offs.discard(0)
-    # a surrogate inside a file name joins its neighbours with "_" (Rx_<surname>_...pdf): "_" is a boundary here
-    rx = re.compile(r"(?<![A-Za-z0-9-])(?:" + "|".join(map(re.escape, sorted(back, key=len, reverse=True)))
-                    + r")(?![A-Za-z0-9-])", re.I) if back else None
-
-    def backs(day) -> list:
-        return sorted({a for a in pairs.get(day, ())} | {day - dt.timedelta(days=o) for o in offs})
-
-    def forms(value: str) -> list[str]:
-        v = str(value)
-        out = [v]
-        if rx is not None:
-            w = rx.sub(lambda m: back.get(m.group().casefold(), m.group()), v)
-            out += [w] if w != v else []
-        for x in list(out):
-            day = ymd(x)
-            if day:
-                out += sorted({a.isoformat() for a in backs(day)})
-                continue
-            # a shifted date inside a longer value (a document's file name ..._2026-09-12.pdf): an answer key
-            # holds the clone's shifted date, which no frame shows
-            for m in _EMBEDDED_ISO.finditer(x):
-                if (day := ymd(m.group())):
-                    out += [x[:m.start()] + a.isoformat() + x[m.end():] for a in backs(day)]
-        return out
-    return forms
-
-
-_EMBEDDED_ISO = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
-
-
 def data_text(root: Path) -> str:
     """The clone's seed data (data/ and app/data/, text files): where a stated value that no frame shows may come
     from."""
@@ -690,7 +619,7 @@ def frame_citations(task: dict, frames: dict[str, str], forms=None, data: str = 
     """(RED, WARN): expected_answer cites "answer_frame", each llm_judge rubric its "frame" (a clone/frames id); the
     cited frame's OCR must hold the answer (or, for a sentence, each value it states) and each value the rubric states
     (case, spacing, punctuation in numbers and date formats folded), in its clone form or its recorded one (forms:
-    recorded_forms, surrogates and shifted dates put back). A value no frame shows in either form but the clone's data
+    a callable giving a value's other written forms, if any; values ship as recorded). A value no frame shows in either form but the clone's data
     holds (data: data_text) is a WARN, never a RED, unless the task's own records are known (records:
     data_records, own_records) and the value is only in other records: RED, wrong record (a WARN there would hide most
     answer keys drawn from the wrong record). A frame with no OCR text: WARN. No recordings: no check."""
@@ -751,18 +680,18 @@ def frame_citations(task: dict, frames: dict[str, str], forms=None, data: str = 
                        "path names): wrong record; state the value from the task's own record")
         if len(wrong) < len(seeded):
             warn.append(f"{tid}: {what} states {len(seeded) - len(wrong)} value(s) the clone's data holds but no "
-                        "recording frame shows (surrogates and shifted dates mapped back): check them by eye; keep "
-                        "the clone's value, never the recorded one")
+                        "recording frame shows: check them by eye against the recording; the clone's value must be "
+                        "the recorded one")
         bad = [v for v in bad if v not in seeded]
         if bad:
-            # frames hold the recorded value and the build knows only its surrogate, so it cannot search
-            # the OCR for the frame that shows it: name the frames that do
+            # the build cannot easily search the OCR for the frame that shows a recorded value: name the
+            # frames that do
             shows = sorted({f for v in bad for f, t in frames.items() if any(grounded(x, t) for x in alts[v])})
             nowhere = [v for v in bad if not any(grounded(x, t) for x in alts[v] for t in frames.values())]
             if nowhere:
                 red.append(f"{tid}: {what} states {len(nowhere)} value(s) no recording frame shows in either form "
                            f"(its cited frame is {fid!r}): the answer key must match the recording (state the "
-                           "clone's value: the check maps surrogates and shifted dates back): fix the value")
+                           "recorded value): fix the value")
             if cited is not None and len(nowhere) < len(bad):  # a right value on the wrong frame is a citation slip, not a wrong value
                 warn.append(f"{tid}: {what} states {len(bad) - len(nowhere)} value(s) its cited frame {fid!r} does "
                             f"not show; frame(s) {', '.join(shows[:3])} show it: cite one of them")

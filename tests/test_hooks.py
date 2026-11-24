@@ -689,7 +689,7 @@ _S = "${CLAUDE_PLUGIN_ROOT}/skills/clone-from-videos/scripts"
     ("Read", {"file_path": "/tmp/project/app/app.js"}, False),
     ("Grep", {"pattern": "def ", "path": str(PLUGIN / "skills")}, True),
     ("Grep", {"pattern": "x", "path": "/tmp/project"}, False),
-    ("Bash", {"command": f"cat {_S}/scrub.py"}, True),
+    ("Bash", {"command": f"cat {_S}/stage.py"}, True),
     ("Bash", {"command": f"sed -n 1,80p {PLUGIN}/skills/verify-benchmark/scripts/walk_golden.py"}, True),
     ("Bash", {"command": f"grep -rn flags {PLUGIN}/skills"}, True),
     ("Bash", {"command": f"python3 {_S}/quick_check.py ."}, False),
@@ -707,7 +707,7 @@ def test_read_guard_blocks_reading_plugin_source_but_not_running_it(clone, tool,
 @pytest.mark.parametrize("tool,ti", [
     ("Read", {"file_path": str(PLUGIN / "hooks/guard.py")}),
     ("Grep", {"pattern": "def ", "path": str(PLUGIN / "skills")}),
-    ("Bash", {"command": f"cat {_S}/scrub.py"}),
+    ("Bash", {"command": f"cat {_S}/stage.py"}),
 ])
 def test_read_guard_does_nothing_outside_a_clone_project(outside, tool, ti):
     """Like the other hooks, the guard only acts in a clone project (clone/config.json at or above cwd): a user-wide

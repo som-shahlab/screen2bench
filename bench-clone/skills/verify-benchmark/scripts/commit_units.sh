@@ -15,19 +15,18 @@
 # Holds an exclusive lock on <git dir>/bench-units.lock for the whole call, so parallel units commit one at a time.
 # Stages only the changed files under the owned paths (new, modified, deleted; git-ignored files never) and commits
 # them as `unit:<id>` with `git commit --only`, so a file anyone else staged stays staged and out of the commit
-# (logged). The personal-data pre-commit and commit-msg hooks run as on any commit (never --no-verify).
+# (logged). The secrets pre-commit and commit-msg hooks run as on any commit (never --no-verify).
 # Refuses, with nothing committed and the index left as it was found:
 #   - an owned path outside the repo, or the repo root itself (name the unit's own files or folders);
 #   - core.hooksPath outside the repo's git dir, or hooks that differ from what `git_hooks.py install` writes;
 #   - a conflict marker in a line being committed;
-#   - a commit the hooks block: personal data or an Anthropic API key (sk-ant-...); the RED line names the file and
-#     line, never the value.
+#   - a commit the hooks block: an Anthropic API key (sk-ant-...); the RED line names the file and line, never the
+#     value.
 # Runs git with GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and every GIT_CONFIG* variable unset. The lock is checked on
 # the lock file itself (an inherited BENCH_UNITS_LOCKED is not trusted).
 # Prints ONE verdict line, last, and exits: `COMMITTED <sha> <n> files` 0 · `NOTHING <id>` 0 (no change under the owned
-# paths) · `REFUSED <reason>` 1 (2 for bad usage). Before COMMITTED, when the pre-commit scrub replaced a recorded value,
-# its lines (`bench-clone: scrub: <file>:<line>: recorded <class> replaced`, never the value; the file on disk holds
-# the committed text). Git's own output goes to <git dir>/bench-units/<id>.log, never shipped.
+# paths) · `REFUSED <reason>` 1 (2 for bad usage). Git's own output goes to <git dir>/bench-units/<id>.log, never
+# shipped.
 set -uo pipefail
 
 refuse() { echo "REFUSED $1"; exit "${2:-1}"; }
@@ -153,7 +152,7 @@ unstage() {  # put the index back for the given paths
   fi
 }
 
-# 1. every commit goes through the personal-data hooks: in this repo's git dir, byte-for-byte what git_hooks.py writes
+# 1. every commit goes through the secrets hooks: in this repo's git dir, byte-for-byte what git_hooks.py writes
 HOOKS=$(git rev-parse --path-format=absolute --git-path hooks)
 case "$HOOKS/" in
   "$COMMON"/*) ;;
@@ -162,7 +161,7 @@ esac
 HC=$(cd "$ORIG" && python3 "$HERE/git_hooks.py" check 2>&1)
 printf '%s\n' "$HC" | grep -q '^RESULT: GREEN' || {
   printf '%s\n' "$HC" >> "$LOG"
-  refuse "personal-data git hooks are not installed as git_hooks.py writes them: run python3 $HERE/git_hooks.py install in the clone ($(printf '%s\n' "$HC" | grep -m1 '^RESULT' | cut -c1-120))"
+  refuse "secrets git hooks are not installed as git_hooks.py writes them: run python3 $HERE/git_hooks.py install in the clone ($(printf '%s\n' "$HC" | grep -m1 '^RESULT' | cut -c1-120))"
 }
 
 # 2. files someone else staged stay staged and out of this commit (commit --only below); logged, not refused
@@ -217,27 +216,12 @@ if ! commit_only && ! { tail -n "+$((N + 1))" "$LOG" | grep -q "index.lock" && s
   THIS=$(tail -n "+$((N + 1))" "$LOG")
   if printf '%s\n' "$THIS" | grep -q "commit blocked"; then
     RED=$(printf '%s\n' "$THIS" | grep -E '^RED' | head -1 | cut -c1-160)
-    refuse "personal-data hook blocked the commit${RED:+: $RED} (log: $LOG)"
+    refuse "secrets hook blocked the commit${RED:+: $RED} (log: $LOG)"
   fi
   refuse "git commit failed: $(printf '%s\n' "$THIS" | tail -1 | cut -c1-160) (log: $LOG)"
 fi
-# git commit --only builds the commit in a temporary index, so a hook's fixes (the de-identification scrub) reach the
-# commit and the working tree but the real index keeps the copy staged before the hook ran: `git status` would show
-# the unscrubbed text staged against HEAD. The commit is the truth, so the index takes it.
+# commit --only builds the commit in a temporary index; reset these paths in the real index to the commit, so
+# `git status` shows nothing staged for them. The commit is the truth, so the index takes it.
 unstage "${CHANGED[@]}"
-# the hook's scrub names each value it replaced (file:line and class, never the value), so a value the unit never wrote
-# is no mystery; the files on disk already hold the committed text. At most 30 lines, then the count; the verdict last.
-SCRUB=$(tail -n "+$((N + 1))" "$LOG" | grep -E '^bench-clone: (scrub: |replaced recorded personal data)')
-if [ -n "$SCRUB" ]; then
-  K=$(printf '%s\n' "$SCRUB" | wc -l | tr -d ' ')
-  printf '%s\n' "$SCRUB" | head -30
-  [ "$K" -gt 30 ] && echo "bench-clone: scrub: $((K - 30)) more line(s) in $LOG"
-fi
-# A recorded brand (organisation) is reported at commit, never refused; the privacy gate holds DONE on it
-BRAND=$(tail -n "+$((N + 1))" "$LOG" | grep -E '^bench-clone: brand: ')
-if [ -n "$BRAND" ]; then
-  printf '%s\n' "$BRAND" | head -10
-  echo "bench-clone: brand: replace each with an invented name before DONE (the privacy gate holds DONE on it)"
-fi
 release
 echo "COMMITTED $(git rev-parse --short=7 HEAD) ${#CHANGED[@]} files"

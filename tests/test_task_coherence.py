@@ -218,7 +218,7 @@ def test_done_is_held_while_a_commit_emptied_clone_tasks(tmp_path):
     assert build_hold.tasks_emptied(tmp_path) is None
     g("rm", "-q", "clone/tasks/a.json"); g("commit", "-qm", "remove held task")
     msg = build_hold.tasks_emptied(tmp_path)
-    assert msg and "git checkout" in msg and "never removed to clear a privacy" in msg
+    assert msg and "git checkout" in msg and "never removed to clear any RED" in msg
     (tmp_path / "clone" / "tasks").mkdir(parents=True, exist_ok=True)
     (tmp_path / "clone" / "tasks" / "b.json").write_text("{}")
     assert build_hold.tasks_emptied(tmp_path) is None
@@ -245,11 +245,6 @@ def test_an_uncommitted_removal_is_held_and_a_removed_placeholder_is_not(tmp_pat
     (tmp_path / "clone" / "tasks" / "a.json").rename(tmp_path / "held.json")   # moved out, not committed
     msg = build_hold.tasks_emptied(tmp_path)
     assert msg and "git checkout HEAD -- clone/tasks" in msg
-
-
-def test_the_privacy_guide_says_a_red_is_never_cleared_by_removing_a_task():
-    import guides
-    assert "never by removing or moving a task out of clone/tasks" in flat(guides.PRIVACY)
 
 
 def test_a_task_written_after_the_critic_reviewed_the_set_makes_the_critic_due_again(tmp_path):

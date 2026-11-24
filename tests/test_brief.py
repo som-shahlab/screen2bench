@@ -142,15 +142,16 @@ def recordings(root, tour_steps=30, tail=()):
     tour[-1] = (tour[-1][0] + 30, "s104", [("Activity History", 20, 20), ("Assigned To", 20, 80)])
     _rec(root, "S1_tour", tour, info)
     (root / "clone" / "private" / "packets" / "index.json").write_text(json.dumps({"screens": [], "frames": info}))
-    (root / "clone" / "private" / "pd_draft.json").write_text(json.dumps(
-        {"Quillon Parkerson": {"category": "names in person context"}}))
+    (root / "clone" / "private" / "record_terms.json").write_text(json.dumps(
+        {"Quillon Parkerson": {"category": "names in person context", "frames": 3, "first_frame": "S2_workflow_1/f0",
+                               "review": False}}))
 
 
-def test_every_recording_gets_its_own_masked_steps_through_its_end(tmp_path):
+def test_every_recording_gets_its_own_steps_through_its_end(tmp_path):
     """No shared frame budget: a long first recording cannot use it up and hide the end of the work (the referral
     leaving the worklist), and tours get steps too. Each recording has its own transcript, in the brief and in
-    clone/private/steps/<video>.md, through its last step: what changed (a value's kind, never the value; a dialog; a
-    download; a row leaving the list)."""
+    clone/private/steps/<video>.md, through its last step: what changed (a value's kind and the value as recorded; a
+    dialog; a download; a row leaving the list)."""
     root = make(tmp_path)
     recordings(root)
     r = run(root)
@@ -159,7 +160,7 @@ def test_every_recording_gets_its_own_masked_steps_through_its_end(tmp_path):
     wf = (root / "clone" / "private" / "steps" / "S2_workflow_1.md").read_text()
     tour = (root / "clone" / "private" / "steps" / "S1_tour.md").read_text()
     assert "### S2_workflow_1 · workflow" in text and "### S1_tour · tour" in text
-    assert "Phone got a phone number" in wf
+    assert "Phone got a phone number '(415) 555-0134'" in wf  # the value as recorded
     assert "got the option or text 'Approved'" in wf  # beside the patient's name, which never labels it
     assert "a dialog or panel appeared 'Authorization Request'" in wf
     assert "a download (pdf file)" in wf and "free text" not in wf  # the download notice is no field value
@@ -168,8 +169,7 @@ def test_every_recording_gets_its_own_masked_steps_through_its_end(tmp_path):
     assert "t=" + str(4 + 2 * 29 + 30) + "s" in tour.strip().splitlines()[-1]  # the tour's last screen, past its budget
     assert len(tour.strip().splitlines()) - 1 <= 25
     assert "fell by 1: a row left the list" in text  # the workflow's end is in the brief too
-    for t in (text, wf, tour):
-        assert "Quillon" not in t and "Parkerson" not in t and "555-0134" not in t
+    assert "Quillon Parkerson got" not in wf  # a line holding a record value never labels a field
 
 
 def test_no_task_files_gives_one_stub_per_workflow_and_nothing_invented(tmp_path):
@@ -180,7 +180,7 @@ def test_no_task_files_gives_one_stub_per_workflow_and_nothing_invented(tmp_path
     root = make(tmp_path)
     (root / "inputs" / "tasks" / "t1.json").unlink()
     recordings(root, tour_steps=6)
-    goals, given, _ = quick_prepare.write_goals(root)
+    goals, given = quick_prepare.write_goals(root)
     assert not given
     assert json.loads((root / "clone" / "private" / "goals.json").read_text()) == goals
     wf = [k for k in goals if k.startswith("wf-")]
@@ -202,7 +202,6 @@ def test_no_task_files_gives_one_stub_per_workflow_and_nothing_invented(tmp_path
     assert "segment" not in text.split("## Tasks", 1)[1].split("## Config", 1)[0] and "never the decision" in text
     assert "Opening a screen is a step on the way, not an outcome" in text
     assert "count as checkable outcomes" not in text
-    assert "Quillon" not in json.dumps(goals) and "Quillon" not in text
     # the stubs are not headed "the goal exactly as written here", so a build writes its own goal, not the stub text
     assert "exactly as written" not in text and "write each goal in your own words from its transcript" in text
 
@@ -256,7 +255,7 @@ def test_a_workflow_stub_runs_through_the_last_state_change_not_the_walk_back_to
     root = make(tmp_path)
     (root / "inputs" / "tasks" / "t1.json").unlink()
     recordings(root, tour_steps=6, tail=[(30, "s105", [("Referral Worklist Home", 20, 20), ("Back to Worklist", 20, 80)])])
-    goals, _, _ = quick_prepare.write_goals(root)
+    goals, _ = quick_prepare.write_goals(root)
     stub = goals["wf-s2-workflow-1"]
     assert "through its last state change" in stub, stub
     part = stub.split("through its last state", 1)[1].split("no shorter task", 1)[0]

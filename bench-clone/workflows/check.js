@@ -1,16 +1,15 @@
 export const meta = {
   name: 'check',
-  description: 'bench-clone check: privacy gate, the full background check and one blind audit on HEAD, then fix units grouped by file, then a final re-check',
+  description: 'bench-clone check: ship check, the full background check and one blind audit on HEAD, then fix units grouped by file, then a final re-check',
   whenToUse: 'clone-from-videos step 4, after the build workflow returns. Pass the JSON that next.py --workflow-args prints as args.',
   phases: [
-    { title: 'Gate', detail: 'privacy_gate.sh, ci_watch.sh --once, one blind verifier audit, in parallel' },
+    { title: 'Gate', detail: 'ship_check.sh, ci_watch.sh --once, one blind verifier audit, in parallel' },
     { title: 'Fix', detail: 'one fix unit per file group' },
-    { title: 'Recheck', detail: 'privacy gate and full check on the fixed commit' },
+    { title: 'Recheck', detail: 'ship check and full check on the fixed commit' },
   ],
 }
 
 // args: the same object build.js takes ({project, plugin, scripts, cap, port_base, rounds, max_fix_units}).
-// Findings never carry an identifier's value: file, line, check and category only.
 const A = (args && typeof args === 'object' && !Array.isArray(args)) ? args : {}
 const missing = [
   !(typeof A.project === 'string' && A.project.startsWith('/')) && 'project (absolute path)',
@@ -24,7 +23,7 @@ const VER = S0.verify || `${ROOT}/skills/verify-benchmark/scripts`
 const S = {
   verify: VER,
   commit_units: S0.commit_units || `${VER}/commit_units.sh`,
-  privacy_gate: S0.privacy_gate || `${VER}/privacy_gate.sh`,
+  ship_check: S0.ship_check || `${VER}/ship_check.sh`,
   refs: S0.refs || `${ROOT}/skills/build-environment/references`,
   checks_ref: S0.checks_ref || `${ROOT}/skills/verify-benchmark/references/checks.md`,
   audit_ref: S0.audit_ref || `${ROOT}/skills/verify-benchmark/references/audit.md`,
@@ -52,8 +51,8 @@ function pump() {
 
 const FINDING = { type: 'object', required: ['file', 'check', 'what'],
   properties: { file: { type: 'string', description: 'project-relative path a fix touches' }, line: { type: 'number' },
-    check: { type: 'string', description: 'privacy | ci:<script> | audit' },
-    what: { type: 'string', description: 'one line; never the identifier value itself' } } }
+    check: { type: 'string', description: 'ship | ci:<script> | audit' },
+    what: { type: 'string', description: 'one line' } } }
 const GATE = { type: 'object', required: ['result', 'sha', 'log', 'findings'],
   properties: { result: { type: 'string', enum: ['GREEN', 'RED', 'ERROR'] }, sha: { type: 'string' },
     log: { type: 'string', description: 'path of the log with the RESULT line' },
@@ -64,15 +63,14 @@ const FIXED = { type: 'object', required: ['unit', 'status', 'sha', 'notes'],
 
 const COMMON = [
   `Project ${P} (shared checkout; no worktree). Scripts: ${S.verify}/.`,
-  'Never print or copy an identifier value from a log into your answer: name the file, line and category only.',
   'Never run git add/commit/reset/checkout/stash yourself. Write only the files your brief names.',
   'Servers only on your own port; kill that PID when done. Return only the schema JSON.',
 ].join('\n')
 
-const privacy = (tag) => slot(() => agent([COMMON,
-  `PRIVACY GATE (${tag}). Run in the foreground: cd ${q(P)} && bash ${q(S.privacy_gate)} . It runs the full-tree and history deid scan, carry_over and the surrogate-origin check and prints a RESULT line with its log path.`,
-  'Return result, the HEAD short sha, the log path, and one finding per RED line (file, line, check "privacy", category in what).',
-].join('\n'), { label: `privacy-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:verifier' }))
+const ship = (tag) => slot(() => agent([COMMON,
+  `SHIP CHECK (${tag}). Run in the foreground: cd ${q(P)} && bash ${q(S.ship_check)} . It checks that no never-ship path is tracked, that no image is a copy of a recording frame, and that no secret is in the tree or the git history, and prints a RESULT line with its log path.`,
+  'Return result, the HEAD short sha, the log path, and one finding per RED line (file, line, check "ship", the check and class in what).',
+].join('\n'), { label: `ship-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:verifier' }))
 
 const fullCheck = (tag) => slot(() => agent([COMMON,
   `FULL CHECK (${tag}) of HEAD. If clone/evidence/ci/<HEAD short sha>.txt already exists, use it. Otherwise start, with run_in_background, from ${q(P)}:`,
@@ -90,7 +88,7 @@ const audit = () => slot(() => agent([COMMON,
 
 // ---- gate: all three at once; the barrier is real (fix groups need every finding) ---------------------------------
 phase('Gate')
-let [pg, ci, au] = await parallel([() => privacy('gate'), () => fullCheck('gate'), () => audit()])
+let [pg, ci, au] = await parallel([() => ship('gate'), () => fullCheck('gate'), () => audit()])
 const history = []
 for (let round = 1; round <= ROUNDS; round++) {
   const findings = [pg, ci, au].filter(Boolean).flatMap(g => g.findings || [])
@@ -115,14 +113,14 @@ for (let round = 1; round <= ROUNDS; round++) {
       `UNIT ${id} · your port ${port(6 + i)} · your file: ${file} (write only this file).`,
       `0. Resume check: git -C ${q(P)} log -1 --format=%h -E --grep=${q(`(^|[[:space:]])unit:${id}([[:space:]]|$)`)} ; if it prints a sha, return status "done" with it.`,
       `1. Findings for this file:\n${fs.map(f => `   - [${f.check}]${f.line ? ` line ${f.line}` : ''} ${f.what}`).join('\n')}`,
-      `2. Fix the app (or the eval, if this is a task file and the fault is the eval), never a check, never a goal. Your one reference: ${ref}. Privacy findings: replace the value with one from the surrogate map, never a made-up name. Invented identifiers are fine; the gate flags only values the recordings show.`,
+      `2. Fix the app (or the eval, if this is a task file and the fault is the eval), never a check, never a goal. Your one reference: ${ref}.`,
       `3. Re-run only what the change touches (check_env/sweep_controls --route, or walk_golden --task) on your port.`,
       `4. Commit: cd ${q(P)} && bash ${q(S.commit_units)} ${id} ${q(file)} ; return its sha.`,
     ].join('\n'), { label: id, phase: 'Fix', schema: FIXED, agentType: isTask ? 'bench-clone:verifier' : 'bench-clone:builder' }))
   }))
   history.push({ round, groups: groups.length, committed: fixes.filter(f => f && (f.status === 'committed' || f.status === 'done')).length })
   phase('Recheck')
-  ;[pg, ci] = await parallel([() => privacy('final'), () => fullCheck('final')])
+  ;[pg, ci] = await parallel([() => ship('final'), () => fullCheck('final')])
   au = null
 }
 
@@ -131,7 +129,7 @@ const green = !!(pg && pg.result === 'GREEN' && ci && ci.result === 'GREEN')
 return {
   gate: green ? 'GREEN' : 'RED',
   sha: (ci && ci.sha) || (pg && pg.sha) || '',
-  privacy: pg ? `${pg.result} ${pg.log}` : 'no result',
+  ship: pg ? `${pg.result} ${pg.log}` : 'no result',
   check: ci ? `${ci.result} ${ci.log}` : 'no result',
   rounds: history,
   open_findings: open.slice(0, 20).map(f => `${f.file}${f.line ? `:${f.line}` : ''} [${f.check}] ${f.what}`),

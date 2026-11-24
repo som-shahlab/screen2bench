@@ -8,10 +8,9 @@ Checks (config keys from clone/config.json "release"):
   2. No-login 200 on release.public_url: a plain GET (no cookies, no token) returns 200 and is not a protection wall
      (a 401/403, a redirect to another host, or a page carrying a known SSO/login-wall marker; add your own with
      release.login_markers).
-  3. The live personal-data scan is clean: deid_scan.py --url <public_url> is GREEN.
-  4. clone/REPORT.md has a heading, with content under it, for each of: Link, Pages and features, Tasks and scores,
+  3. clone/REPORT.md has a heading, with content under it, for each of: Link, Pages and features, Tasks and scores,
      Intended quirks, Unintended quirks, Walkthrough.
-  5. release.harness_export_check (optional shell command, run in the project dir) exits 0, e.g. a re-export of the
+  4. release.harness_export_check (optional shell command, run in the project dir) exits 0, e.g. a re-export of the
      tasks to the target harness diffed byte-for-byte against the shipped copy.
 Writes clone/evidence/done-<sha>.log. GREEN = all checks pass; RED lists every failing check, not just the first.
 --probe-public / --probe-health print one RESULT line and exit 0 (GREEN) or 1 (RED). --probe-health polls until the
@@ -34,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from bench_common import BenchError, die, find_root, load_config  # noqa: E402
 
 HEADINGS = ["Link", "Pages and features", "Tasks and scores", "Intended quirks", "Unintended quirks", "Fidelity",
-            "Personal data", "Walkthrough"]
+            "Walkthrough"]
 # protection walls seen in front of a "public" demo (Vercel SSO / deployment protection, generic auth gateways)
 WALL_MARKERS = ["Vercel Authentication", "vercel.com/sso", "_vercel_sso", "Log in to Vercel", "Authentication Required",
                 "sso-api"]
@@ -185,13 +184,8 @@ def main() -> int:
     url = rel.get("public_url")
     if not url:
         check("public", "config release.public_url is unset", "")
-        check("deid-live", "config release.public_url is unset", "")
     else:
         check("public", probe_public(url, rel.get("login_markers")), f"no-login GET {url} returned 200")
-        r = subprocess.run([sys.executable, str(Path(__file__).parent / "deid_scan.py"), "--url", url],
-                           cwd=root, capture_output=True, text=True)
-        res = next((ln for ln in r.stdout.splitlines() if ln.startswith("RESULT")), f"no RESULT line (exit {r.returncode})")
-        check("deid-live", None if res.startswith("RESULT: GREEN") else res[:200], res[:200])
 
     probs = report_problems(root / "clone" / "REPORT.md")
     check("report", "; ".join(probs) if probs else None, f"clone/REPORT.md has all {len(HEADINGS)} headings")

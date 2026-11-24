@@ -113,14 +113,14 @@ def test_stage_1_moves_on_by_itself_once_the_first_pass_is_committed(proj, app, 
 @pytest.mark.parametrize("state,ok,says", [
     ("nocheck", False, "No full quick_check covers HEAD"),
     ("dirty", False, "Uncommitted changes"),
-    ("finish_red", False, "privacy_gate RED"),
+    ("finish_red", False, "ship RED"),
     ("validator_red", True, "Stage 1 passed"),               # the request's task checker never holds a stage
     ("validator_none", True, "Stage 1 passed"),
     ("green", True, "Stage 1 passed"),
 ])
 def test_stage_1_advances_only_on_a_full_check_with_the_hard_gates_green(proj, state, ok, says):
     if state != "nocheck":
-        check(proj, **({"privacy_gate": "RED"} if state == "finish_red" else {}))
+        check(proj, **({"ship": "RED"} if state == "finish_red" else {}))
     v = proj / "clone" / "evidence" / "validate.txt"
     if state == "validator_red":
         v.write_text("EXIT 0\nrerun\nEXIT 2\n")                 # the last recorded run decides
@@ -138,7 +138,7 @@ def test_stage_1_advances_only_on_a_full_check_with_the_hard_gates_green(proj, s
 
 
 def test_every_red_but_the_hard_gates_is_a_to_do_that_never_holds_a_stage(proj):
-    """Only the server, reset, the request's task checker and privacy hold; golden walks, check_tasks,
+    """Only the server, reset, the request's task checker and ship hold; golden walks, check_tasks,
     reach, recorded_screens, look, the review and the layout process are a to-do list, and nothing is left to defer."""
     (proj / "clone" / "private" / "layout.md").write_text("one line\n")
     reds = ("walk_golden", "contract", "check_tasks", "reach", "recorded_screens", "look", "review", "style", "tasks")
@@ -208,9 +208,9 @@ def test_an_old_format_check_is_read_from_its_text(proj):
     head = g(proj, "rev-parse", "--short", "HEAD")
     ev = proj / "clone" / "evidence"
     ev.mkdir(parents=True, exist_ok=True)
-    (ev / f"quick-{head}.txt").write_text("walk_golden: RED (4s)\nprivacy_gate: RED\nRESULT: RED\n")
+    (ev / f"quick-{head}.txt").write_text("walk_golden: RED (4s)\nship: RED\nRESULT: RED\n")
     assert stage.verdicts(ev / f"quick-{head}.txt")["walk_golden"] == "RED"
-    assert stage.verdicts(ev / f"quick-{head}.txt")["privacy_gate"] == "RED"
+    assert stage.verdicts(ev / f"quick-{head}.txt")["ship"] == "RED"
     assert nxt(proj)[0] == 1
 
 
@@ -222,7 +222,7 @@ def test_stage_file_out_of_range_or_garbage_reads_as_a_valid_stage(proj):
     assert re.search(r"Stage 5 is the last", stage.advance(proj, 5)[1])
 
 
-@pytest.mark.parametrize("drop", ["privacy_gate", "check_env"])
+@pytest.mark.parametrize("drop", ["ship", "check_env"])
 def test_a_finish_step_missing_from_the_check_is_never_a_pass(proj, drop):
     """A finish step left out of the check (version skew or a cut-short run) never reads as not RED."""
     check(proj, drop=(drop,))
@@ -235,12 +235,12 @@ def test_a_json_result_for_another_commit_is_not_read(proj):
     check(proj)
     head = g(proj, "rev-parse", "--short", "HEAD")
     ev = proj / "clone" / "evidence"
-    (ev / f"quick-{head}.txt").write_text("walk_golden: RED\nprivacy_gate: RED\nRESULT: RED\n")
+    (ev / f"quick-{head}.txt").write_text("walk_golden: RED\nship: RED\nRESULT: RED\n")
     d = json.loads((ev / f"quick-{head}.json").read_text())
     d["head"] = "0000000"
     (ev / f"quick-{head}.json").write_text(json.dumps(d))
     assert stage.verdicts(ev / f"quick-{head}.txt")["walk_golden"] == "RED"
-    assert stage.verdicts(ev / f"quick-{head}.txt")["privacy_gate"] == "RED"
+    assert stage.verdicts(ev / f"quick-{head}.txt")["ship"] == "RED"
 
 
 @pytest.mark.parametrize("n", range(1, len(stage.STAGES) + 1))

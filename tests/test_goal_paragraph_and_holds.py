@@ -17,7 +17,7 @@ import build_hold  # noqa: E402
 import holds  # noqa: E402
 import opening  # noqa: E402
 import stop_nudge  # noqa: E402
-from test_build_hold import CONT, CLOSE, _spend, commit, drafted, finished, root, stop  # noqa: E402,F401
+from test_build_hold import CONT, CLOSE, _spend, commit, finished, root, stop  # noqa: E402,F401
 
 # BENCH_CLONE_ARCHIVE: a directory of archived builds (build-a, build-b, build-c, each with its ws/); the tests
 # that read one skip when the variable is unset or the build is missing.
@@ -125,14 +125,6 @@ def _near_done(r, mp):
     return stop(r)
 
 
-def _brand(r, mp):
-    drafted(r)
-    (r / "app").mkdir(exist_ok=True)
-    (r / "app" / "b.js").write_text("title: 'ZENTROVA'\n")
-    commit(r)
-    return stop(r)
-
-
 def _reminder(r, mp):
     finished(r)
     return stop(r)
@@ -148,7 +140,6 @@ def _reminder(r, mp):
     (_reserved, CLOSE, False),   # GOAL_FINISH only when late (_finish)
     (_done_reprompt, "the one reminder", False),
     (_near_done, "starts State: DONE but goes on", False),
-    (_brand, "not finished", False),
     (_reminder, "", False),
 ])
 def test_every_stop_path_carries_the_goal_paragraph(root, monkeypatch, make, mark, finish):

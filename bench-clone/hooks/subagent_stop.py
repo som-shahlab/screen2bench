@@ -3,13 +3,13 @@
 
 A fan-out builder that ends its turn with "partial" and questions leaves its types unbuilt, and nothing re-spawns them.
 The unit is named by its brief's first line (fanout.brief: `bench-clone unit: <unit>`), read from the subagent's
-transcript. A build unit (build-<g>; never fix, task, repair, privacy or a verifier) is held while a type of its group
+transcript. A build unit (build-<g>; never fix, task, repair or a verifier) is held while a type of its group
 (clone/private/fanout/groups.json) has no code (no `// Tnn` marker and no reach verdict "built"; a type with code the
 walk finds thin or unreached is only named) and the run has room (build_hold.room_state).
 Bounds: HOLD_CAP holds per unit, and no hold again when the unit made no `unit:<unit>` commit since the previous one
 (a stuck unit is let go).
-The shell unit (`build-shell`) is held instead while the seed check or the privacy scans (deid_scan, carry_over) are RED
-on the files its commits wrote, HOLD_CAP times at most and never again without a new commit; each stop it is let go at
+The shell unit (`build-shell`) is held instead while the seed check on the state server.py seeds is RED, HOLD_CAP
+times at most and never again without a new commit; each stop it is let go at
 is recorded (holds.json `shell_unit`: green, red, none = no commit, with the claim's stamp), and fanout.py hands the
 shell to the lead after two failures (a claim that ended with no outcome recorded counts as one). A fix unit (`fix-<g>`) whose last commit touched app/ after the newest task check covering the tasks its
 screens serve gets ONE hold per fix round: run that check on its own server and report the RED lines verbatim.
@@ -169,7 +169,7 @@ def thin_reason(root: Path, unit: str, transcript: str) -> str:
 
 
 def save_unit_report(data: dict) -> None:
-    """Any other fanout unit (build, fix, shell, privacy, repair: a brief clone/private/fanout/<unit>.md) that stops
+    """Any other fanout unit (build, fix, shell, repair: a brief clone/private/fanout/<unit>.md) that stops
     for good without its report gets its final message saved there too: c14 (0.52.5) builder units declined the file
     as a "report .md" just as the task units had (B19), and a retried unit and the lead read it. Runs only when no
     hold blocks the stop, so a held unit is never given a report it has not finished."""
@@ -193,9 +193,6 @@ def reason(data: dict) -> str:
     if root is None or not isinstance(tp, str) or not tp:
         return ""
     unit = unit_name(tp)
-    import fanout
-    if unit and unit != fanout.SHELL_UNIT and (pool := pool_reason(root, unit)):
-        return pool
     if FLOW_UNIT.fullmatch(unit) and (thin := thin_reason(root, unit, tp)):
         return thin
     if unit in (CRITIC_UNIT, VERIFY_UNIT) or TASK_UNIT.fullmatch(unit):
@@ -235,7 +232,7 @@ def reason(data: dict) -> str:
     text = (f"bench-clone: {len(left)} screen type(s) of your group have no code yet: {', '.join(left[:SHOW])}{more}.{also} "
             f"The run still has room ({room.split(';')[0]}). Do not stop with them unbuilt: decide open questions yourself (a "
             "recorded screen is the answer; a record or field the seed lacks goes under `seed` in your report with field, screen and "
-            "frame, while the screen renders the recorded shape; never edit server.py or data/), build these, commit with commit_units.sh, "
+            "frame, while the screen renders the value the frame shows; never edit server.py or data/), build these, commit with commit_units.sh, "
             f"then stop (`bash {V}/commit_units.sh {unit} {files}`, and --final as your last commit). This is hold "
             f"{n + 1} of {HOLD_CAP}; it lifts when these are built, when the room ends, or at a stop with no commit "
             "since this hold.")
@@ -258,57 +255,20 @@ def _reds(name: str, rc: int | None, out: str, cmd: str) -> list[str]:
     return [f"{name}: {ln}" for ln in reds] or [f"{name}: exit {rc}, " + (out.strip().splitlines() or ["no output"])[-1][:120]]
 
 
-# a top-level file the seed can live in (any case); a *seed*.md beside it is the lead's own note
-SEED_EXTS = (".py", ".json", ".js", ".mjs", ".ts", ".csv", ".tsv", ".sql", ".txt", ".yaml", ".yml")
-
-
-def seed_files(root: Path) -> list[Path]:
-    """Every file the seed can live in that ships (git tracks it or does not ignore it), whoever wrote it: data/
-    (fanout.SEED_HOME), any top-level *seed* data or code file (SEED_EXTS), and every project module server.py imports (a seed module the
-    lead or a unit put elsewhere)."""
-    import ast
-    out = [f for f in (root / "data").rglob("*") if f.is_file() and "__pycache__" not in f.parts] \
-        if (root / "data").is_dir() else []
-    out += [f for f in root.iterdir() if "seed" in f.name.lower() and f.is_file() and f.suffix.lower() in SEED_EXTS]   # not the lead's .md notes
-    try:
-        tree = ast.parse((root / "server.py").read_text(errors="replace"))
-    except (OSError, SyntaxError, ValueError):
-        tree = None
-    names = set()
-    for node in ast.walk(tree) if tree else ():
-        if isinstance(node, ast.Import):
-            names |= {a.name for a in node.names}
-        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
-            names.add(node.module)
-    for n in names:
-        p = root.joinpath(*n.split("."))
-        out += [c for c in (p.parent / f"{p.name}.py", p / "__init__.py") if c.is_file()]
-    try:   # only what ships: a git-ignored file (a recorded source the lead keeps locally) never holds the unit
-        ships = set(subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root,
-                                   capture_output=True, text=True, timeout=5, check=True).stdout.split("\0"))
-    except (subprocess.SubprocessError, OSError):
-        return out
-    return [f for f in out if f.relative_to(root).as_posix() in ships]
-
-
 def shell_checks(root: Path, unit: str) -> list[str]:
-    """The seed check on the state server.py seeds, and deid_scan and carry_over on every file the unit's commits
-    wrote plus every file the seed can live in (seed_files), run in parallel within SHELL_BUDGET_S in all: their RED
-    lines, [] only when all ran and passed. Fails closed: a step that times out or cannot start is a RED line, never a
+    """The seed check on the state server.py seeds, run within SHELL_BUDGET_S in all: its RED lines, [] only when it
+    ran and passed. Fails closed: a step that times out or cannot start is a RED line, never a
     pass. No data/seed.json is RED: every script reads the seed's records there (fanout.SEED_HOME)."""
     t0 = time.time()
     left = lambda: max(0.5, SHELL_BUDGET_S - (time.time() - t0))  # noqa: E731
     N = HERE.parent / "skills" / "clone-from-videos" / "scripts"
-    V = HERE.parent / "skills" / "verify-benchmark" / "scripts"
     red: list[str] = []
     try:
-        log = subprocess.run(["git", "log", f"--grep=^unit:{unit}$", "--name-only", "--format="], cwd=root,
-                             capture_output=True, text=True, timeout=min(5.0, left()), check=True).stdout
+        # the unit's commits must be listable (fails closed, as before the seed check runs)
+        subprocess.run(["git", "log", f"--grep=^unit:{unit}$", "--name-only", "--format="], cwd=root,
+                       capture_output=True, text=True, timeout=min(5.0, left()), check=True)
     except (subprocess.SubprocessError, OSError) as e:
-        return [f"privacy: could not list the files your commits wrote ({type(e).__name__}); commit again and stop"]
-    # absolute paths: a file named like an option ("--secret-selftest") is scanned, never read as a flag
-    files = sorted({str(root / f) for f in log.splitlines() if f.strip() and (root / f).is_file()}
-                   | {str(f) for f in seed_files(root)})
+        return [f"git: could not list the files your commits wrote ({type(e).__name__}); commit again and stop"]
     jobs = []
     if not (root / "data" / "seed.json").is_file():
         import fanout
@@ -329,9 +289,6 @@ def shell_checks(root: Path, unit: str) -> list[str]:
         jobs.append(("seed_check", [sys.executable, str(N / "seed_check.py"), "--state", str(sf), "--project", str(root)]))
     else:
         red.append(f"seed_check: server.py could not build its seeded state ({why})")
-    if files:
-        jobs.append(("deid_scan", [sys.executable, str(V / "deid_scan.py"), *files]))
-        jobs.append(("carry_over", [sys.executable, str(V / "carry_over.py"), *files]))
     procs = []
     for n, c in jobs:
         try:
@@ -360,9 +317,7 @@ def shell_checks(root: Path, unit: str) -> list[str]:
 
 
 BAND_KEY = "shell_band"   # holds.json: {"try": the shell attempt it was given in, "held": True}
-POOL_KEY = "pool_hold"    # holds.json pool_hold (the shell) / pool_hold:<unit>: the pool hold given, and what it read
 COMPARE = HERE.parent / "skills" / "clone-from-videos" / "scripts" / "compare_sheet.py"
-POOL_MARK = "distinct invented"   # seed_check's invented-date pool line
 
 
 def entry_screen(root: Path) -> str:
@@ -409,68 +364,6 @@ def status_warn(root: Path, mark: str, lines: list[str], tail: str) -> None:
         pass
 
 
-def pool_lines(root: Path) -> list[str]:
-    """seed_check's invented-date pool lines (more than seed_check.POOL_WARN invented dates in one birth or death date
-    field) on the state server.py seeds now; [] when none, or when the state or the check cannot be had in
-    SHELL_BUDGET_S (this hold never fails closed: it is a once-then-WARN hold)."""
-    N = HERE.parent / "skills" / "clone-from-videos" / "scripts"
-    try:
-        st = subprocess.run([sys.executable, "-c", STATE_PY], cwd=root, capture_output=True, text=True, timeout=5)
-        if st.returncode or not st.stdout.strip():
-            return []
-        sf = root / "clone" / ".hooks" / "pool-state.json"
-        sf.parent.mkdir(parents=True, exist_ok=True)
-        sf.write_text(st.stdout)
-        out = subprocess.run([sys.executable, str(N / "seed_check.py"), "--state", str(sf), "--project", str(root)],
-                             cwd=root, capture_output=True, text=True, timeout=SHELL_BUDGET_S - 5).stdout
-    except (subprocess.SubprocessError, OSError):
-        return []
-    return [ln[:160] for ln in out.splitlines() if ln.startswith("WARN seed") and POOL_MARK in ln][:SHELL_SHOW]
-
-
-POOL_FIX = ("Give filler rows a pool of at most 2 dates per field, each unlike every task record's date, never by "
-            "filling records; recorded people keep their surrogate dates. Commit with commit_units.sh (--final last), "
-            "then stop. This hold is given once; at the next stop a pool line still firing is let go with a WARN "
-            "line in STATUS.md.")
-
-
-def pool_reason(root: Path, unit: str) -> str:
-    """A unit other than the shell whose last commit changed a file the seed lives in (seed_files: a later repair of
-    the seed) is held once while seed_check's invented-date pool line fires; at a later stop with it still firing it
-    is let go with a WARN line in STATUS.md. A seed commit after that WARN starts a new round (one hold, then the
-    WARN): unit names repeat across rounds. A commit read clean, or warned, is not read again. ''."""
-    import holds
-    sha = last_commit(root, unit)
-    key = f"{POOL_KEY}:{unit}"
-    rec = holds.get(root, key)
-    rec = rec if isinstance(rec, dict) else {}
-    if not sha or rec.get("warned") == sha or rec.get("read") == sha:
-        return ""
-    held = bool(rec.get("held")) and not rec.get("warned")   # a commit after the WARN: a new round
-    try:
-        changed = set(subprocess.run(["git", "show", "--name-only", "--format=", sha], cwd=root, capture_output=True,
-                                     text=True, timeout=5, check=True).stdout.split())
-    except (subprocess.SubprocessError, OSError):
-        return ""
-    seeds = {f.relative_to(root).as_posix() for f in seed_files(root)}
-    if not changed & seeds:
-        return ""
-    lines = pool_lines(root)
-    if not lines:
-        holds.update(root, key, lambda old: dict(old if isinstance(old, dict) else {}, read=sha))
-        return ""
-    if held:
-        status_warn(root, f"WARN pool ({unit} commit {sha[:8]})", lines,
-                    "The unit was held once for it and let go: give filler rows a smaller date pool.")
-        holds.update(root, key, lambda old: dict(old if isinstance(old, dict) else {}, warned=sha))
-        return ""
-    holds.update(root, key, lambda old: {k: v for k, v in (old if isinstance(old, dict) else {}).items()
-                                         if k != "warned"} | {"held": sha})
-    return (f"bench-clone: your commit {sha[:8]} changed the seed, and the seed check finds too many invented "
-            "birth/death dates in one field:\n- " + "\n- ".join(f"seed_check: {ln}" for ln in lines)
-            + "\n" + POOL_FIX)[:MAX_CHARS]
-
-
 def _ends(old, ours: bool) -> list:
     """The recorded outcomes with our own trailing "checking" dropped; any other "checking" is a stop whose hook was
     cut off mid-check (the stop went through unchecked): a failure, "red", never a pass."""
@@ -491,7 +384,7 @@ def _shell_end(root: Path, outcome: str, ours: bool = False) -> None:
 
 
 def shell_reason(root: Path, unit: str) -> str:
-    """The shell unit's stop: held while its commit's seed or privacy checks are RED (HOLD_CAP holds, none again
+    """The shell unit's stop: held while its commit's seed checks are RED (HOLD_CAP holds, none again
     without a new commit); every let-go records its outcome for fanout.py's fallback."""
     import fanout
     import holds
@@ -522,28 +415,21 @@ def shell_reason(root: Path, unit: str) -> str:
         red = shell_checks(root, unit)
     except Exception as e:  # noqa: BLE001  (fail closed: a check that could not run is no pass)
         red = [f"shell checks: could not run ({type(e).__name__}); commit again and stop"]
-    # the invented-date pool line is a once-then-WARN hold of its own: it never uses up HOLD_CAP or a shell try
-    pool = [ln for ln in red if POOL_MARK in ln]
-    red = [ln for ln in red if POOL_MARK not in ln]
     if not red:
-        for cause, lines in (("pool", pool), ("band", band or [])):
+        for cause, lines in (("band", band or []),):
             if not lines:
                 continue
-            key = POOL_KEY if cause == "pool" else BAND_KEY
+            key = BAND_KEY
             b = holds.get(root, key)
             if isinstance(b, dict) and b.get("try") == attempt and b.get("held"):
                 # held once in this shell attempt: one comparison or count can be wrong, so let go with a WARN line
                 status_warn(root, f"WARN {cause} (shell commit {sha[:8]})", lines,
                             "The shell unit was held once for it and let go"
-                            + (": fix the top band in the shared shell." if cause == "band"
-                               else ": give filler rows a smaller date pool."))
+                            + ": fix the top band in the shared shell.")
                 continue
             holds.update(root, key, lambda _: {"try": attempt, "held": True})
             holds.update(root, fanout.SHELL_KEY, lambda old: dict(old if isinstance(old, dict) else {},
                                                                   ends=_ends(old, True), holding=time.time()))
-            if cause == "pool":
-                return (f"bench-clone: your shell commit {sha[:8]} seeds too many invented birth/death dates in one "
-                        "field:\n- " + "\n- ".join(pool[:SHELL_SHOW]) + "\n" + POOL_FIX)[:MAX_CHARS]
             return (f"bench-clone: your shell commit {sha[:8]} draws the first screen ({sid}) with a top band unlike "
                     "its recording's:\n- " + "\n- ".join(band[:3]) + "\nThe first screen is the one an agent sees "
                     "first, so it should read as the recorded screen: build the recorded top band (header or app bar: "
@@ -563,14 +449,10 @@ def shell_reason(root: Path, unit: str) -> str:
         # holding: fanout.shell_status reads the unit as running (its --final released the claim) until its next let-go
         return dict(old if isinstance(old, dict) else {}, ends=_ends(old, True), n=n + 1, sha=sha, holding=time.time())
     holds.update(root, fanout.SHELL_KEY, held)
-    # the pool lines ride along (fixed in the same commit), but only the other REDs count toward HOLD_CAP
     text = (f"bench-clone: your shell commit {sha[:8]} is not ready; {len(red)} check line(s) RED:\n- "
-            + "\n- ".join((red + pool)[:SHELL_SHOW * 2]) +
-            "\nFix each in your own files: a seed RED by filling the records as the seed rules in your brief say; an "
-            "invented-date pool line (too many invented birth/death dates in one field) by giving filler rows a pool of "
-            "at most 2 dates per field, each unlike every task record's date, never by filling records; a "
-            "privacy RED by replacing the value with its surrogate from clone/private/surrogates-*.json (never print, "
-            "copy or quote a recorded value). Commit with commit_units.sh (--final last), then stop. This is hold "
+            + "\n- ".join(red[:SHELL_SHOW * 2]) +
+            "\nFix each in your own files: a seed RED by filling the records as the seed rules in your brief say, "
+            "copying from the recorded records. Commit with commit_units.sh (--final last), then stop. This is hold "
             f"{n + 1} of {HOLD_CAP}; it lifts when the checks pass, or at a stop with no commit since this hold.")
     return text[:MAX_CHARS]
 

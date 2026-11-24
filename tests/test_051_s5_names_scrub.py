@@ -1,14 +1,10 @@
-"""0.51.2: (A) a golden step naming a person in another word order than the screen draws it gets the page's own text
-in the miss, from walk_golden and names.py, and the brief says how screens draw each recorded person; (B) the commit
-scrub keeps exactly one kind of recorded text, fail closed: a plan category made only of a programme word and
-regulatory category words ("Medicare Advantage", "Gold PPO"). Every other identifying value is still replaced at
-commit through the real pre-commit hook: a capitals name in a note with or without a study, trial, "et al" or year
-cue nearby, a carrier's branded plan product, a payer named with everyday words, a logo with no brand mark, an
-OCR-split brand, a census-style name, a facility, ids and dates. Every value is invented."""
+"""0.51 s5: (A) a golden step naming a person in another word order than the screen draws it gets the page's own text
+in the miss, from walk_golden and names.py, and the brief says how screens draw each recorded person; (B) prep's
+record-term harvest marks exactly one kind of recorded text for review: a plan category made only of a programme
+word and regulatory category words ("Medicare Advantage", "Gold PPO"); every other record value stays an active term.
+Every value is invented."""
 import importlib.util
 import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -73,18 +69,20 @@ def test_the_brief_says_how_the_screens_draw_each_recorded_person(tmp_path):
     from test_brief import make, run
     root = make(tmp_path)
     priv = root / "clone" / "private"
-    (priv / "surrogate_records.json").write_text(json.dumps([{"name": "Ada Quillon"}, {"name": "Bo Tarrant"}]))
+    (priv / "record_terms.json").write_text(json.dumps(
+        {n: {"category": "names in person context", "frames": 1, "first_frame": "v/f0", "review": False}
+         for n in ("Ada Quillon", "Quillon", "Bo Tarrant", "Tarrant")}))  # a surname alone is no person
     cl = priv / "packets" / "s001" / "checklist.txt"
     cl.write_text(cl.read_text() + "[120,300] Quillon, Ada\n[120,320] Quillon, Ada  02/03/1990\n")
     r = run(root)
     assert r.returncode == 0, r.stderr
     text = (priv / "brief.md").read_text()
-    assert 'recorded person 1 -> Ada Quillon (the screens draw it "Quillon, Ada")' in text, text
-    assert "recorded person 2 -> Bo Tarrant\n" in text   # no other form shown: nothing added
+    assert 'recorded person 1: Ada Quillon (the screens draw it "Quillon, Ada")' in text, text
+    assert "recorded person 2: Bo Tarrant\n" in text   # no other form shown: nothing added
     assert "names a person as the screen draws them" in text
 
 
-# ---------------------------------------------------------------- B. the commit scrub, fail closed
+# ---------------------------------------------------------------- B. the record-term harvest
 def _prep():
     spec = importlib.util.spec_from_file_location("prep_s5", PREP)
     prep = importlib.util.module_from_spec(spec)
@@ -122,12 +120,12 @@ def frames() -> dict[str, list]:
 def draft(prep, w=None):
     w = w or frames()
     texts = {f: "\n".join(t for t, _ in prep.lines_of(x)) for f, x in w.items()}
-    return texts, prep.pd_terms(texts, w)
+    return texts, prep.harvest_terms(texts, w)
 
 
-def test_the_draft_reviews_only_a_plan_category_and_keeps_every_identifying_term_active():
+def test_the_harvest_reviews_only_a_plan_category_and_keeps_every_record_term_active():
     prep = _prep()
-    from deid_scan import known
+    from words import known
     if not known("meadow"):
         pytest.skip("no system word list")
     _, found = draft(prep)
@@ -149,119 +147,3 @@ def test_the_draft_reviews_only_a_plan_category_and_keeps_every_identifying_term
 def test_a_plan_category_is_only_a_programme_word_and_regulatory_category_words(toks, category):
     assert _prep().plan_category(toks.split()) is category
 
-
-APP_JS = ('const plans = ["Medicare Advantage"];\n'
-          f'const note = "{CITE}";\n')
-LEAK_JS = 'const nav = "kestralink-nav", logo = "bayhaven-logo", label = "KESTRALINK";\n'
-SEED = {"patient": "PARKER, DIANE", "name": "Diane Parker", "mrn": "48213902", "dob": "03/14/1961",
-        "note": NOTE, "staff": "Mercy Frost", "payer": "Golden Shield Plan", "payer2": "Lantern Mutual Insurance",
-        "plan": "Quorvane Health Plan", "facility": "Northvale Medical Center", "footer": "Powered by Zentrova",
-        "logo": "KestraLink", "brand": "BayHaven", "cite": CITE}
-LEAKS = ("parker", "diane", "48213902", "03/14/1961", "frost", "mercy", "golden shield", "lantern", "meadow",
-         "quorvane", "northvale", "zentrova", "kestralink", "bayhaven")
-
-
-def project(tmp_path: Path, prep, w: dict[str, list], files: dict[str, str]) -> Path:
-    from quick_prepare import personal_data
-    root = tmp_path / "proj"
-    priv = root / "clone" / "private"
-    priv.mkdir(parents=True)
-    (root / "data").mkdir()
-    subprocess.run(["git", "init", "-q", str(root)], check=True)
-    (root / ".gitignore").write_text("clone/private/\nclone/frames/\nclone/personal_data.txt\n")
-    (root / "clone" / "config.json").write_text(json.dumps({"personal_data_file": "clone/personal_data.txt",
-                                                             "base_url": "http://127.0.0.1:9", "clock": "2026-03-01"}))
-    texts, found = draft(prep, w)
-    for rec in ("v1", "v2"):
-        d = root / "clone" / "frames" / rec
-        d.mkdir(parents=True)
-        ids = sorted(f.split("/")[1] for f in texts if f.startswith(rec + "/"))
-        (d / "index.json").write_text(json.dumps([{"frame": n} for n in ids]))
-        (d / "ocr.json").write_text(json.dumps({n: texts[f"{rec}/{n}"] for n in ids}))
-    prep.write_draft(root / "clone", found, 10, 10)
-    assert prep.surrogate_map(root, found)
-    keep, _ = personal_data(priv / "pd_draft.txt", priv / "pd_draft_records.json")
-    (root / "clone" / "personal_data.txt").write_text("\n".join(keep) + "\n")
-    for rel, body in files.items():
-        (root / rel).write_text(body)
-    return root
-
-
-def commit(root: Path, paths: list[str]) -> tuple[subprocess.CompletedProcess, dict[str, str] | None, str]:
-    """Install the real pre-commit hook and commit `paths`: (the commit, {path: HEAD text} or None if blocked,
-    every shipped byte lower-cased). A refused commit ships nothing, so then the whole history is what shipped."""
-    g = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com"]
-    subprocess.run([*g, "add", ".gitignore", "clone/config.json"], check=True)
-    subprocess.run([*g, "commit", "-q", "--no-verify", "-m", "init"], check=True)
-    r = subprocess.run([sys.executable, str(VB / "git_hooks.py"), "install"], cwd=root, capture_output=True, text=True,
-                       timeout=60)
-    assert r.returncode == 0, r.stdout + r.stderr
-    subprocess.run([*g, "add", *paths], check=True)
-    c = subprocess.run([*g, "commit", "-q", "-m", "app"], capture_output=True, text=True, timeout=300)
-    if c.returncode != 0:
-        assert "commit blocked" in c.stderr, c.stdout + c.stderr
-        return c, None, subprocess.run([*g, "log", "-p", "--all"], capture_output=True, text=True).stdout.lower()
-    head = {p: subprocess.run([*g, "show", f"HEAD:{p}"], capture_output=True, text=True).stdout for p in paths}
-    return c, head, "".join(head.values()).lower()
-
-
-def ships(word: str, shipped: str) -> bool:
-    return re.search(rf"(?<![a-z]){re.escape(word.lower())}(?![a-z])", shipped) is not None
-
-
-def test_the_commit_keeps_a_plan_category_and_replaces_every_identifying_value(tmp_path):
-    prep = _prep()
-    from deid_scan import known
-    if not known("meadow"):
-        pytest.skip("no system word list")
-    root = project(tmp_path, prep, frames(), {"app.js": APP_JS, "leak.js": LEAK_JS,
-                                              "data/seed.json": json.dumps(SEED, indent=1) + "\n"})
-    c, head, shipped = commit(root, ["app.js", "leak.js", "data/seed.json"])
-    if head is not None:
-        assert 'const plans = ["Medicare Advantage"];' in head["app.js"], head["app.js"]   # the category, as recorded
-    for real in LEAKS:
-        assert not ships(real, shipped), real
-
-
-# Must-replace: a capitals "LAST, FIRST" next to a word clinical notes use (trial, study, a year, "et al") is a
-# person; so is a worklist name in a row with a "Study" cell; a carrier's branded plan product under a Payer heading
-# is an organisation. Each line is a separate OCR line; the names are drafted from the lines alone.
-CUE_NOTES = [
-    ("Failed trial of naproxen per HOLLOWAY, IRIS and the patient now requests the injection", "HOLLOWAY", "IRIS"),
-    ("Sleep study ordered by MARSH, OPAL and reviewed with the patient at the visit today", "MARSH", "OPAL"),
-    ("Per Lindqvist et al. dosing was adjusted. Seen today by CRANE, WREN in clinic and she agreed", "CRANE", "WREN"),
-    ("Annual visit (2023) with STONE, IVY was reviewed and the plan was continued today", "STONE", "IVY"),
-    ("Last seen in 2024; ASH, ROWAN to follow up on the plan next week with the patient", "ASH", "ROWAN"),
-    ("Medication trial reviewed by MILLER, SARAH today and the patient agreed to continue it", "MILLER", "SARAH"),
-    ("Enrolled in the trial; seen today by FROST, MERCY.", "FROST", "MERCY"),
-    ("Study visit with KESSLER, ANNA, follow up in 2 weeks.", "KESSLER", "ANNA"),
-    ("Chart reviewed by JOHNSON, MARY et al. with the patient at the visit today", "JOHNSON", "MARY"),
-]
-ROW = [["WINTER, HOPE", 10, 250, 140, 262], ["CT CHEST", 150, 250, 250, 262], ["Study complete", 260, 250, 380, 262]]
-PRODUCTS = ["Select Choice Plus HMO", "Gold Plus HMO"]
-
-
-def cue_frames() -> dict[str, list]:
-    out = {}
-    for rec in ("v1", "v2"):
-        for i in range(5):
-            fr = [*ROW, ["Payer", 700, 100, 740, 114], ["Medicare Advantage", 700, 130, 840, 144],
-                  [PRODUCTS[0], 700, 150, 860, 164], [PRODUCTS[1], 700, 170, 820, 184]]   # at a fixed place
-            fr += [[line, 10, 300 + 22 * k, 760, 314 + 22 * k] for k, (line, _, _) in enumerate(CUE_NOTES)]
-            out[f"{rec}/f{i}"] = fr
-    return out
-
-
-def test_a_person_next_to_a_cue_word_and_a_branded_plan_product_are_replaced_at_commit(tmp_path):
-    prep = _prep()
-    seed = {"row": "WINTER, HOPE", "row_name": "Hope Winter", "row_status": "Study complete",
-            "payers": ["Medicare Advantage", *PRODUCTS]}
-    for k, (line, last, first) in enumerate(CUE_NOTES):
-        seed[f"note{k}"], seed[f"pair{k}"], seed[f"name{k}"] = line, f"{last}, {first}", f"{first.title()} {last.title()}"
-    root = project(tmp_path, prep, cue_frames(), {"data/seed.json": json.dumps(seed, indent=1) + "\n"})
-    _, head, shipped = commit(root, ["data/seed.json"])
-    leaked = [w for _, last, first in CUE_NOTES for w in (last, first) if ships(w, shipped)]
-    leaked += [w for w in ("WINTER", "HOPE", "Select Choice Plus", "Gold Plus") if ships(w, shipped)]
-    assert not leaked, leaked
-    if head is not None:
-        assert "medicare advantage" in shipped    # the category alone is kept

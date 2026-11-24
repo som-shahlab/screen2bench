@@ -293,8 +293,7 @@ AGENTS_LINE = ("Agents (Agent tool, subagent_type as named, run_in_background: t
                "bench-clone:verifier walks every golden path and tries to break each eval (once tasks exist: fanout.py "
                "--tasks); bench-clone:task-builder plans, writes and checks one recorded workflow's tasks (fanout.py --task-units "
                "prints them, at most 3 at once); bench-clone:task-critic reads every task as a tested agent would (once "
-               "every workflow's task unit has returned: fanout.py --task-critic); bench-clone:phi-reviewer reads the shipped tree for identifiers "
-               "(once the fidelity review closes: fanout.py --phi-review). Work-list item 5 shows which ran.")
+               "every workflow's task unit has returned: fanout.py --task-critic). Work-list item 5 shows which ran.")
 
 
 def last_next(root: Path) -> str:

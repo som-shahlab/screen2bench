@@ -14,7 +14,7 @@ import build_hold  # noqa: E402
 import holds  # noqa: E402
 import post_tool  # noqa: E402
 import session_context  # noqa: E402
-from test_build_hold import SCORE, commit, drafted, root, stop  # noqa: E402,F401  (root is the solo-build fixture)
+from test_build_hold import SCORE, commit, root, stop  # noqa: E402,F401  (root is the solo-build fixture)
 
 UNCHANGED = "bench-clone: scoreboard unchanged since the last one ("
 
@@ -77,14 +77,3 @@ def test_the_commit_board_says_unchanged_and_a_short_board_after_a_full_stop_boa
     out = post_tool.commit_board(root, {"tool_name": "Bash"})   # its 10 lines were all on that board
     assert out.startswith("bench-clone: the scoreboard after this commit") and UNCHANGED in out
     assert "Scoreboard (HEAD " not in out and "min ago). Next: 1 screen(s) have code" in out
-
-
-def test_a_holds_refusal_text_is_never_shortened(root):
-    drafted(root)
-    (root / "app").mkdir()
-    (root / "app" / "b.js").write_text("// zentrova\n")
-    commit(root)
-    first = stop(root)
-    build_hold.gap_stop(root)   # a full board on record
-    second = stop(root)
-    assert "app/b.js:1" in first and first == second and UNCHANGED not in second

@@ -37,7 +37,6 @@ const S = {
   commit_units: S0.commit_units || `${ROOT}/skills/verify-benchmark/scripts/commit_units.sh`,
   template: S0.template || `${ROOT}/skills/build-environment/assets/app-template`,
   refs: S0.refs || `${ROOT}/skills/build-environment/references`,
-  surrogates: S0.surrogates || `${ROOT}/skills/build-environment/scripts/surrogates.py`,
 }
 const CAP = Math.max(1, Math.min(64, Number(A.cap) || 8))
 const PORT0 = Number(A.port_base) || 3101
@@ -129,7 +128,7 @@ const RULES = [
   '- Write ONLY the files listed as yours. Anything else you need goes in questions[] or notes.',
   '- Never run git add/commit/reset/checkout/stash yourself. Commit only with the commit command below; it prints one verdict line. If it refuses, fix what it names inside your files and run it once more.',
   '- The recordings are the truth: build only what the packets/frames show. Anything unrecorded is a question, never an invention.',
-  '- People and identifiers: use only the surrogate names/IDs already in clone/private/ (the surrogate map) or the seed. Never write a real name or ID anywhere, not even in comments, and never make up your own name list. Invented identifiers are fine; the gate flags only values the recordings show.',
+  '- Recorded values: copy every recorded name, id, date, organisation, product or header mark text and document body exactly as the frame shows it (or the seed holds it); invent only rows that no recording shows.',
   '- Never edit a goal, and never edit evals unless your unit writes them.',
   '- Servers: only on your own port (python3 server.py --port <port> & echo $! > clone/notes/srv-<port>.pid), pass --base-url http://127.0.0.1:<port> to every script, kill that PID when done. Never use another port; if yours is busy (lsof -tiTCP:<port> -sTCP:LISTEN), wait for it to free up rather than taking another.',
   '- Long checks run in the foreground inside your own turn; never leave a job running when you return.',
@@ -197,8 +196,8 @@ const invPs = A.videos.map(v => {
     // and a resume trusts the inventory only when that commit exists and the hash still matches
     hashMarker: marker,
     reads: [`the contact sheets clone/frames/${v}/sheet_*.jpg`, `clone/frames/${v}/index.json`,
-      'clone/private/packets/*/ (use ONLY these screen ids)', 'clone/private/pd_draft.txt is the personal-data list: never copy those values'],
-    task: `One pass over video ${v}. Write ${file} as JSON {"video", "screens": [{"id" (a packet id), "frames", "controls": [{"label" verbatim, "role" (button|link|tab|select|checkbox|textbox|menuitem|row), "enabled", "opens" (what the next frames show after a click)}]}], "flows": [{"id", "title", "t_start", "t_end", "steps": ["<verb> <control label> on <screen id>"]}], "data": [{"entity", "fields", "example" (surrogate values only)}]}. Open a full-size frame only when a sheet cell is unreadable. Do not read the video end to end at frame rate: flows are segments [t_start, t_end] in seconds.`,
+      'clone/private/packets/*/ (use ONLY these screen ids)'],
+    task: `One pass over video ${v}. Write ${file} as JSON {"video", "screens": [{"id" (a packet id), "frames", "controls": [{"label" verbatim, "role" (button|link|tab|select|checkbox|textbox|menuitem|row), "enabled", "opens" (what the next frames show after a click)}]}], "flows": [{"id", "title", "t_start", "t_end", "steps": ["<verb> <control label> on <screen id>"]}], "data": [{"entity", "fields", "example" (values as recorded)}]}. Open a full-size frame only when a sheet cell is unreadable. Do not read the video end to end at frame rate: flows are segments [t_start, t_end] in seconds.`,
     check: `python3 -c "import json;json.load(open('${file}'))" succeeds and every screen id is a dir under clone/private/packets/. Then write the marker: cd ${q(P)} && shasum -a 256 ${file} > ${marker} (your only committed file).`,
   }))
 })
@@ -210,14 +209,13 @@ const catOwns = ['clone/trace/screens.md', 'clone/tasks.plan.json', 'app/nav.jso
 const cat = await unit('catalog', { ...B, phase: 'Catalog', schema: CATALOG }, brief({
   id: 'catalog', kind: 'catalog', owns: catOwns,
   reads: [`the inventories clone/private/inv/*.json (${invs.filter(Boolean).length} of ${A.videos.length} videos reported)`,
-    'clone/private/packets/*/ checklists', 'clone/config.json', 'clone/private/pd_draft.txt (never copy its values)',
-    `the surrogate map under clone/private/ (make it with python3 ${S.surrogates} map if absent)`],
+    'clone/private/packets/*/ checklists', 'clone/config.json'],
   ref: `${S.refs}/tasks.md`,
   task: [
     'Merge the inventories (same screen named twice = one id). Write:',
     '- clone/trace/screens.md: one line per screen `id | route | frames | one-line description` (concrete routes a seeded record makes valid).',
     '- screen groups: 1-2 screens per group (two only when they share data), most-used first (returned in groups[]). Each group is one builder unit, and a unit must finish within a 100k-token prompt: above that every token costs 5x.',
-    `- clone/tasks.plan.json: exactly ${N_TASKS} tasks {"id", "goal", "tier", "seed", "start", "recorded" (true only if a recorded flow performs it), "video", "t_start", "t_end" (its flow's segment), "screens" (ids its path touches)}. ${A.task_source ? `The tasks are exactly the files ${A.task_source}/*.json: the same ids, each goal verbatim (identifiers only through the surrogate map), tier from its difficulty; never add, drop or reword a task.` : 'Write the goals from the recorded flows.'}`,
+    `- clone/tasks.plan.json: exactly ${N_TASKS} tasks {"id", "goal", "tier", "seed", "start", "recorded" (true only if a recorded flow performs it), "video", "t_start", "t_end" (its flow's segment), "screens" (ids its path touches)}. ${A.task_source ? `The tasks are exactly the files ${A.task_source}/*.json: the same ids, each goal verbatim, tier from its difficulty; never add, drop or reword a task.` : 'Write the goals from the recorded flows.'}`,
     '- app/nav.json (the nav the frames show), the routes list in clone/config.json, and clone/units.json {"units": [{"id", "kind", "owns", "deps"}]} with ids exactly seed, screen-<group id>, golden-<task id>, verify-<task id> and ledger (ids lower-case, [a-z0-9_-]); deps: seed on catalog, screen-* on shell, catalog and seed, golden-* on catalog (plus its screens when not recorded), verify-* on its golden and its screens, ledger on every screen-*.',
   ].join('\n'),
   check: 'every route in screens.md is in config routes; tasks.plan.json has exactly the task count; python3 -c json.load on every JSON you wrote.',
@@ -229,9 +227,8 @@ if (!cat || !cat.groups || !cat.tasks) {
 // ---- seed: its own unit after the catalog, so neither one's context carries the other's work past 100k tokens ----
 const seedP = unit('seed', { ...B, phase: 'Catalog', schema: UNIT }, brief({
   id: 'seed', kind: 'seed', owns: ['data/seed.json'],
-  reads: ['clone/trace/screens.md', 'clone/tasks.plan.json', 'clone/private/packets/*/ checklists',
-    'clone/private/pd_draft.txt (never copy its values)', 'the surrogate map under clone/private/'],
-  task: 'Write data/seed.json: every entity and field any packet shows, enough records for every route in screens.md and every task in tasks.plan.json, surrogate values only (from the surrogate map). Invented identifiers are fine; the gate flags only values the recordings show. You are the ONLY writer of the seed: make it complete now.',
+  reads: ['clone/trace/screens.md', 'clone/tasks.plan.json', 'clone/private/packets/*/ checklists'],
+  task: 'Write data/seed.json: every entity and field any packet shows, with every recorded value copied exactly as the frame shows it, and enough records for every route in screens.md and every task in tasks.plan.json (invent only rows that no recording shows). You are the ONLY writer of the seed: make it complete now.',
   check: 'python3 -c json.load on data/seed.json; every concrete route in screens.md names a record the seed has.',
 }))
 

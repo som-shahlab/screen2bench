@@ -55,7 +55,7 @@ Off by default and never part of DONE: write them only when the user wants per-s
 
 The point is scores comparable with the source benchmark. Port applies only to input tasks that carry evals (config `"task_source"`: their directory); the checks infer it. Goals without evals are authored: write evals by Create mode.
 
-- **Copy each upstream task and add what the clone needs:** `start` (from the upstream start URL), `seed`, `tier` (optional, from its difficulty), `max_steps`, `golden`, `"origin": "port"`. Keep `id` and `evals` (order and every field) byte-identical; `goal` verbatim except identifiers (alias map). If the clone cannot express what a goal needs, the task is infeasible as recorded: tell the user, don't reword it.
+- **Copy each upstream task and add what the clone needs:** `start` (from the upstream start URL), `seed`, `tier` (optional, from its difficulty), `max_steps`, `golden`, `"origin": "port"`. Keep `id` and `evals` (order and every field) byte-identical; `goal` verbatim. If the clone cannot express what a goal needs, the task is infeasible as recorded: tell the user, don't reword it.
 - **Hints** live in the harness, not the task. Translate navigation words only (a tab name → the clone's label), stay within 1.2× the upstream length, and never include an answer value. The bundled runner sends no hints.
 - **Same starting credit:** `walk_golden.py` prints which evals the reset state and a navigation-only walk already pass. These must be the same evals the original app credits in the same states; check the original once by hand (and, with access to it, compare agent ranks: verify-benchmark step 4). Extra credit at the start inflates partial scores.
 - **Parity needs both arms on one harness and one scoring setup:**
