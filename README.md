@@ -100,7 +100,9 @@ The results also have losses and exceptions:
   baseline tasks to those of the second Screen2Bench build. The three ties are a task-preference tie for DME and two
   check-strength ties for prior authorization, where both builds verify every applicable entered value. Six of the
   ten check-strength wins come from the rule for builds without applicable entered values: three baseline builds
-  write tasks but enter no applicable values.
+  write tasks but enter no applicable values. Screen2Bench Build 1 for appeals and denials is a rerun: the first
+  attempt stopped after 54 minutes when a hook timed out under machine load. Counting that attempt instead gives 65
+  wins, 3 ties and 4 losses.
 - **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
   four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. The other six ties are on
   check strength (all four appeals-and-denials pairs and two DME pairs), where both builds verify every applicable
@@ -155,10 +157,10 @@ screen.</sub></p>
 
 <p align="center"><img src="docs/images/fidelity-denials.png" alt="The remittance work list of appeals and denials: original application, baseline build, Screen2Bench build" width="100%"></p>
 <p align="center"><sub>Appeals and denials: the remittance work list (second baseline build, first Screen2Bench
-build).</sub></p>
+build; Claude Haiku 5.5).</sub></p>
 
 <p align="center"><img src="docs/images/fidelity-dme.png" alt="The patient list of DME: original application, baseline build, Screen2Bench build" width="100%"></p>
-<p align="center"><sub>DME: the patient list (first build of each).</sub></p>
+<p align="center"><sub>DME: the patient list (first build of each; Claude Haiku 5.5).</sub></p>
 
 <p align="center"><sub>On both screens, the judge preferred the Screen2Bench build to both baseline builds.</sub></p>
 
@@ -466,10 +468,10 @@ the builds themselves and the per-pair results are not part of this release.
 
 ## Versions and provenance
 
-- **Paper version.** The paper's builds ran a development tree frozen for its final round. 0.59.1 matches it file
-  for file: every non-Python file is byte-identical apart from `bench-clone/README.md` and two URL fields of
-  `plugin.json`, and every Python file is the same code apart from comments, docstrings and the `pass` lines that
-  stand in for some docstrings (checked by comparing syntax trees; the frozen tree is not part of this repository).
+- **Paper version.** The paper's builds ran a frozen development tree. 0.59.1 matches it file for file: every
+  non-Python file is byte-identical apart from `bench-clone/README.md` and two URL fields of `plugin.json`, and every
+  Python file is the same code apart from comments, docstrings and the `pass` lines that stand in for some docstrings
+  (checked by comparing syntax trees; the frozen tree is not part of this repository).
 - **0.59.0 and 0.59.1.** 0.59.0 removes the personal-data hiding (the replacement data, the personal-data scans and
   holds, and the `phi-reviewer` agent), so recorded values ship verbatim. 0.59.1 fixes three checks that reported
   working screens as missing. 0.57 and 0.58 were development versions and were never released.
