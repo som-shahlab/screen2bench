@@ -479,6 +479,8 @@ the builds themselves and the per-pair results are not part of this release.
 
 ## Limits
 
+- **The whole framework was tested, not each part.** The paper compares the complete plugin with Claude Code alone;
+  it does not isolate what each component, such as the critic and verifier agents, contributes.
 - **Video shows only what happened.** Hover states, keyboard shortcuts and timing are not visible in a recording.
   The build decides them and lists each under *Open questions*.
 - **Rubric evals need a harness.** The bundled scripts skip `llm_judge` evals. Score them with a harness that runs
@@ -496,7 +498,8 @@ the builds themselves and the per-pair results are not part of this release.
 
 ## Citation
 
-The citation will be added here when the paper is public.
+The citation will be added here when the paper is public. Until then, cite the software release with
+[CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
 
 ```bibtex
 @article{screen2bench2026,
