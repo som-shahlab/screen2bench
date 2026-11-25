@@ -117,8 +117,8 @@ Python files).
 
 ## 0.53.0 to 0.56.0
 Every change from 0.53.0 to 0.56.0 was also designed after seeing scored builds on the same three HealthAdminBench
-apps. The paper's results come from builds of the tree that 0.56.0 matches, so they are in-sample for this version
-too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
+apps. An earlier draft of the paper reported builds of the tree that 0.56.0 matches, so those results are in-sample
+for this version too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
 these changes read.
 
 ## 0.59.0 and 0.59.1

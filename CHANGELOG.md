@@ -15,7 +15,7 @@
 
 ## 0.59.0
 
-0.56.0's behaviour (development 0.53.20, the tree the paper's final round froze) with the personal-data hiding removed:
+0.56.0's behaviour (development 0.53.20, the tree an earlier draft of the paper froze) with the personal-data hiding removed:
 recorded values ship verbatim. 0.57 and 0.58 were development versions and were never released.
 
 Deliberate behaviour changes: the DONE hold reads the gates result (server, check_env, ship) where it read the privacy
