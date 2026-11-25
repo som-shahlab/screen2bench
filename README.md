@@ -2,125 +2,221 @@
 
 # Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks
 
-A Claude Code plugin, packaged as `bench-clone`: five skills, six specialized agents, hooks that enforce the stage
-order, and deterministic checks.
+A multi-agent orchestrator, packaged as the Claude Code plugin `bench-clone`, that reconstructs interactive
+environments and generates verifiable evaluation tasks from screen recordings.
 
 [![version](https://img.shields.io/badge/version-0.59.1-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
 [![license](https://img.shields.io/badge/license-all%20rights%20reserved-555555?style=flat-square)](LICENSE)
 
-[Quick start](#quick-start) &nbsp;·&nbsp; [Results](#results) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp;
-[What you get](#what-you-get) &nbsp;·&nbsp; [Inside the plugin](#inside-the-plugin) &nbsp;·&nbsp; [Citation](#citation)
+[Results](#results) &nbsp;·&nbsp; [Quick start](#quick-start) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp;
+[What you get](#what-you-get) &nbsp;·&nbsp; [Inside the plugin](#inside-the-plugin) &nbsp;·&nbsp;
+[Reproducing the paper](#reproducing-the-paper) &nbsp;·&nbsp; [Citation](#citation)
 
 </div>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/pipeline.png" alt="Screen2Bench in three stages: process the recordings, build the clone, write the tasks; the output is a resettable clone with verifiable tasks" width="100%">
+  <img src="docs/images/pipeline.png" alt="Screen2Bench in three stages: recording processing, environment reconstruction with a builder and a screen critic, and task generation with a task builder, a task critic and a verifier that replays correct and wrong runs" width="100%">
 </p>
+<p align="center"><sub>Screen recordings are processed into frames grouped by screen type and a text brief per screen; an
+interactive environment is rebuilt and reviewed against the recordings; tasks are generated and verified by replaying
+correct and incorrect runs in the reconstructed environment.</sub></p>
 
-Screen2Bench rebuilds a web application from 1 to 10 screen recordings of people using it. The result is a
-benchmark environment: an interactive clone that resets to the same seeded state before every episode, tasks
-whose outcome a script checks in that state, and checks that test both the way an agent will experience them.
+Evaluating computer-use agents in realistic environments is hard when the applications they should be tested on are
+proprietary or access-restricted, as most healthcare software is. Screen recordings and application tutorials are
+often available even when the software is not. Screen2Bench turns 1 to 10 such recordings into a benchmark: a
+reconstructed environment that resets to the same seeded state before every episode, and evaluation tasks whose
+outcome deterministic checks verify in that state.
 
-It needs no access to the original software: no source code, no URL, no installation, no login. You can therefore
-benchmark agents on software you cannot hand them, such as licensed or access-restricted clinical systems, provided
-you are authorized to reconstruct and use it.
-Screen2Bench was developed on prior authorization, appeals and denials, and durable medical equipment (DME)
-applications from [HealthAdminBench](https://github.com/som-shahlab/health-admin-bench).
+It needs no access to the original application: no source code, no URL, no installation and no login. You must be
+authorized to reconstruct and use the application you record.
 
-Paper: *Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks*. It will be linked
-here once it is public.
+Paper: *Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks* (link added when the
+preprint is public).
 
-## Why Screen2Bench
+## Challenges, mechanisms and measures
 
-Claude Code on its own falls short in four places that matter for a benchmark. Screen2Bench adds a mechanism aimed
-at each, and the paper measures each one.
+A benchmark needs two things: **environment fidelity** (does the reconstructed environment match the recordings?)
+and **task quality** (are the tasks solvable, and do their checks catch wrong outcomes?). Each challenge below has a
+Screen2Bench mechanism aimed at it and a measure in the paper that evaluates it.
 
-| What Claude Code does on its own | What Screen2Bench adds | Measured by |
-|---|---|---|
-| Drops or rewords interface text | A brief per screen type with the exact strings; no write to the app until every recording has been surveyed | Text match |
-| Looks at one or two screenshots of its own clone | Critics that did not build the screens compare them with the recordings | Visual preference, visual similarity |
-| Tests each validator on its golden path and at most one usual wrong answer | Runs that do nothing, only navigate, or change any one value they enter must fail | Working tasks, check strength |
-| Can leave entered values unchecked | Every typed or selected value the clone stores must be read by a check, and every value the agent enters must appear in the goal, the starting data or a screen shown before it is entered | Working tasks, check strength |
+| | Challenge | Screen2Bench mechanism | Measure |
+|---|---|---|---|
+| **Environment fidelity** | Missing or altered text | Builders get each screen's OCR-extracted text | Text match |
+| | Visual mismatch | A critic agent compares screens with the recordings | Visual preference, visual similarity |
+| | Unreachable screens | A crawler clicks through the reconstructed environment to every screen | Reach |
+| **Task quality** | Incomplete coverage | One task per recorded workflow, reviewed by a critic | Task preference (new) |
+| | Non-executable tasks | Golden paths are replayed in a freshly reset environment | Working tasks |
+| | Wrong outcomes pass | Deliberately wrong runs must fail the checks | Check strength (new), working tasks |
 
 ## Results
 
-These are the paper's results, measured with 0.56.0's behaviour; see [Versions and provenance](#versions-and-provenance)
-for how 0.59 differs. On the three HealthAdminBench applications, Claude Code with Screen2Bench beat Claude Code alone
-in **63 of 72 comparisons**, tied 7 and lost 2. It won every comparison on visual preference and text match.
+The paper evaluates Screen2Bench on the three applications of
+[HealthAdminBench](https://github.com/som-shahlab/health-admin-bench), which hold only synthetic data: prior
+authorization, appeals and denials, and orders for durable medical equipment (DME). It compares Claude Code with
+Screen2Bench against Claude Code alone (the baseline). Both receive the same screen recordings, construction request,
+base model, effort level (medium), Claude Code version (2.1.330), and time and resource limits.
 
-Both arms received the same recordings, the same request, the same model (Claude Haiku 5.5) and the same reasoning
-effort. Each application got two plugin builds and two plain builds, giving 12 plugin-versus-plain pairs, each
-compared on six measures.
+Each application gets two Screen2Bench builds and two baseline builds per base model. Each Screen2Bench build is
+compared with each baseline build of its application, giving 12 build pairs and 72 comparisons (12 pairs × 6
+measures) per base model.
 
-| | Measure | What it asks | Win | Tie | Loss |
-|---|---|---|:-:|:-:|:-:|
-| **Environment** | Visual preference | Which clone looks more like the recording, per a blind judge model? | 12 | 0 | 0 |
-| | Visual similarity | How close are the pixels: content regions, color (CIEDE2000) and structure (multi-scale SSIM)? | 11 | 1 | 0 |
-| | Text match | How much recorded interface text appears in the clone, at a similar position? | 12 | 0 | 0 |
-| **Tasks** | Task preference | Which task set better covers and grades the recorded workflow, per a blind judge model? | 10 | 2 | 0 |
-| | Working tasks | How many tasks reset cleanly, accept correct runs, reject wrong ones and ask only for values the agent can see? | 10 | 0 | 2 |
-| | Check strength | What share of typed or selected values does a deterministic check read? | 8 | 4 | 0 |
-| | **All measures** | | **63** | **7** | **2** |
+| Base model | Visual preference | Visual similarity | Text match | Task preference | Working tasks | Check strength | **Overall** |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Claude Opus 5.5 | 12 | 12 | 12 | 11 | 12 | 12 | **71** / 72 |
+| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 1 / 0 |
+| Claude Sonnet 5.5 | 12 | 12 | 12 | 9 | 12 | 10 | **67** / 72 |
+| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 2 | 0 / 0 | 2 / 0 | 3 / 2 |
+| Claude Haiku 5.5 | 12 | 12 | 12 | 12 | 10 | 6 | **64** / 72 |
+| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 6 / 0 | 7 / 1 |
 
-<p align="center">
-  <img src="docs/images/fidelity-pa.png" alt="The coverage and authorization screen of prior authorization: the original application on top, the plain Claude Code build bottom left, the Screen2Bench build bottom right" width="100%">
-</p>
-<p align="center"><sub>The same prior authorization screen in the original application, a plain Claude Code build and a
-Screen2Bench build (second build of each, Claude Haiku 5.5). On this screen, the judge preferred the Screen2Bench
-build to both plain builds.</sub></p>
+<sub>Wins of Screen2Bench over Claude Code alone, out of 12 build pairs per measure. Reach is reported separately and
+excluded. The same builds take part in several pairs, so the 72 outcomes summarize relative performance; they are
+not 72 independent runs.</sub>
+
+With every base model, Screen2Bench wins every comparison on environment fidelity (36 of 36 each). Per
+application, with Claude Opus 5.5 (two builds per method pooled; better value in bold):
+
+| Measure | Prior auth.: Screen2Bench | Prior auth.: baseline | Appeals and denials: Screen2Bench | Appeals and denials: baseline | DME: Screen2Bench | DME: baseline |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Visual similarity (0-1) | **0.73** | 0.45 | **0.89** | 0.65 | **0.85** | 0.63 |
+| Text match (0-1) | **0.75** | 0.34 | **0.88** | 0.59 | **0.78** | 0.64 |
+| Reach (reference screens reached) | **13**/16 | 11/16 | **4**/4 | 3/4 | **10**/10 | 9/10 |
+| Working tasks (of generated) | **13**/15 | 2/14 | **12**/13 | 4/19 | **12**/12 | 0/13 |
+| Check strength (% of entered values verified) | **100%** | 82% | **100%** | 77% | **100%** | 63% |
+
+<sub>Visual similarity and text match are averaged over builds; reach and working tasks are pooled counts. Visual
+and task preference are pairwise and appear in the table above. Every build's scores, for all three base models, are
+under *Every build's scores* below.</sub>
+
+The results also have losses and exceptions:
+
+- **Claude Opus 5.5.** No losses. The one tie is on task preference for DME (Screen2Bench Build 1 against baseline
+  Build 1), where the judge's majority answer changes when the two task sets swap places.
+- **Claude Sonnet 5.5.** Both losses are on task preference for appeals and denials, where the judge prefers the
+  baseline tasks to those of the second Screen2Bench build. The three ties are a task-preference tie for DME and two
+  check-strength ties for prior authorization, where both builds verify every applicable entered value. Six of the
+  ten check-strength wins come from the rule for builds without applicable entered values: three baseline builds
+  write tasks but enter no applicable values.
+- **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
+  four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. The other six ties are on
+  check strength (all four appeals-and-denials pairs and two DME pairs), where both builds verify every applicable
+  entered value. On prior authorization the baseline builds reach more reference screens (15 of 16, against 13).
 
 <details>
-<summary><b>The other two applications</b></summary>
+<summary><b>Every build's scores</b> (all three base models)</summary>
 
 <br>
 
-<p align="center"><img src="docs/images/fidelity-denials.png" alt="The remittance work list of appeals and denials: original, plain build, Screen2Bench build" width="100%"></p>
-<p align="center"><sub>Appeals and denials: the remittance work list (second plain build, first Screen2Bench build).</sub></p>
+Columns 1 and 2 are the two builds of each method. Reach counts reached reference screens, working tasks counts
+working tasks out of generated tasks, and check strength counts verified values out of applicable entered values.
 
-<p align="center"><img src="docs/images/fidelity-dme.png" alt="The orders screen of DME: original, plain build, Screen2Bench build" width="100%"></p>
-<p align="center"><sub>DME: the orders screen (first build of each).</sub></p>
+| Measure | PA: S2B 1 | PA: S2B 2 | PA: base 1 | PA: base 2 | A&D: S2B 1 | A&D: S2B 2 | A&D: base 1 | A&D: base 2 | DME: S2B 1 | DME: S2B 2 | DME: base 1 | DME: base 2 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| ***Claude Opus 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.88 | 0.59 | 0.48 | 0.42 | 0.90 | 0.89 | 0.69 | 0.62 | 0.86 | 0.83 | 0.66 | 0.60 |
+| Text match | 0.91 | 0.59 | 0.35 | 0.34 | 0.88 | 0.88 | 0.73 | 0.45 | 0.78 | 0.77 | 0.70 | 0.58 |
+| Reach | 7/8 | 6/8 | 5/8 | 6/8 | 2/2 | 2/2 | 2/2 | 1/2 | 5/5 | 5/5 | 5/5 | 4/5 |
+| Working tasks | 8/10 | 5/5 | 1/7 | 1/7 | 7/8 | 5/5 | 4/9 | 0/10 | 7/7 | 5/5 | 0/6 | 0/7 |
+| Check strength | 56/56 | 24/24 | 47/59 | 47/55 | 22/22 | 11/11 | 57/70 | 39/54 | 23/23 | 14/14 | 2/3 | 8/13 |
+| ***Claude Sonnet 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.79 | 0.83 | 0.42 | 0.38 | 0.88 | 0.86 | 0.50 | 0.52 | 0.81 | 0.82 | 0.49 | 0.54 |
+| Text match | 0.91 | 0.88 | 0.34 | 0.28 | 0.78 | 0.86 | 0.29 | 0.24 | 0.78 | 0.72 | 0.18 | 0.22 |
+| Reach | 7/8 | 7/8 | 7/8 | 6/8 | 2/2 | 2/2 | 1/2 | 2/2 | 5/5 | 5/5 | 5/5 | 3/5 |
+| Working tasks | 8/8 | 5/8 | 2/4 | 0/4 | 6/6 | 6/6 | 4/5 | 0/6 | 4/4 | 1/5 | 0/5 | 0/5 |
+| Check strength | 55/55 | 12/12 | 16/16 | 0/0 | 11/11 | 6/6 | 21/22 | 0/0 | 15/15 | 5/5 | 0/0 | 17/22 |
+| ***Claude Haiku 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.55 | 0.75 | 0.39 | 0.35 | 0.78 | 0.76 | 0.40 | 0.55 | 0.76 | 0.77 | 0.47 | 0.47 |
+| Text match | 0.51 | 0.78 | 0.38 | 0.24 | 0.71 | 0.59 | 0.21 | 0.18 | 0.75 | 0.75 | 0.21 | 0.36 |
+| Reach | 6/8 | 7/8 | 8/8 | 7/8 | 2/2 | 1/2 | 1/2 | 0/2 | 5/5 | 5/5 | 4/5 | 3/5 |
+| Working tasks | 5/5 | 5/5 | 0/4 | 1/4 | 3/3 | 4/4 | 4/4 | 0/4 | 4/4 | 3/3 | 0/4 | 2/4 |
+| Check strength | 22/22 | 32/32 | 18/26 | 22/27 | 3/3 | 4/4 | 8/8 | 14/14 | 13/13 | 10/10 | 5/6 | 6/6 |
+
+<sub>PA = prior authorization, A&D = appeals and denials, S2B = Screen2Bench, base = baseline (Claude Code
+alone).</sub>
 
 </details>
 
-What the numbers look like on the screen:
-
-- **Every entered value is checked.** On every plugin build, a check reads every typed or selected value, so an
-  agent that types or selects one wrong value, other than free text such as a note, fails the task. On half of the
-  plain builds, some of these errors pass.
-- **Working tasks where plain builds had none.** On DME, each plugin build wrote 2 working tasks; neither plain
-  build wrote a working one.
-- **Screens an agent can reach.** On DME, each plugin build reached 9 of 10 reference screens with a confident
-  match; the plain builds reached at most 1. (Reach is reported, not scored as a win or loss.)
-- **Text that matches.** The widest gap is text match on prior authorization: 0.74 for the first plugin build
-  against 0.13 for the second plain build.
+<p align="center">
+  <img src="docs/images/fidelity-pa.png" alt="The coverage and authorization screen of prior authorization: the original application on top, a baseline build bottom left, a Screen2Bench build bottom right" width="100%">
+</p>
+<p align="center"><sub>Prior authorization in the original application (top), a reconstruction by Claude Code alone
+(bottom left) and a reconstruction with Screen2Bench (bottom right), both with Claude Haiku 5.5 and identical
+recordings. The judge preferred the Screen2Bench reconstruction to both baseline builds on this reference
+screen.</sub></p>
 
 <details>
-<summary><b>Decision rules and scope</b></summary>
+<summary><b>Appeals and denials, and DME</b></summary>
 
 <br>
 
-- **Pairs.** Each of an application's two plugin builds is compared with each of its two plain builds: 4 pairs per
-  application, 12 in total, 72 comparisons over six measures.
-- **Preference measures.** The judge is Claude Sonnet 5.5, a different model from the builder, and is never told
-  which build made what. It answers in both orders to mitigate position bias. The plugin wins at a preference share
-  of at least 0.65 and loses at 0.35 or less.
-- **Visual similarity and text match.** The higher score wins, and the pair ties when the two scores differ by at
-  most 5% of the larger one.
-- **Working tasks.** The plugin wins with strictly more working tasks.
-- **Check strength.** The plugin wins with a strictly higher share of values read.
-- **Robustness.** A win on working tasks or check strength must also survive small changes to the measure
-  (loosening one task check; counting free text among the values to read), or it counts as a tie. Special cases cover builds that leave a measure little to score.
-- **Same request and limits.** The request asks every build for a resettable environment and tasks drawn from the
-  recorded work, each with a goal, step-by-step instructions, a golden path and a validator with at least five
-  checks or rubrics, under which a run with the usual wrong answer scores under 60%. All builds run under the same
-  time and resource limits. Every plugin build reached them before all four completion criteria held, so each was
-  scored as it stood.
-- **Scope.** [PROVENANCE.md](PROVENANCE.md) records that the plugin was developed on these same three
-  applications, so the results are in-sample.
+<p align="center"><img src="docs/images/fidelity-denials.png" alt="The remittance work list of appeals and denials: original application, baseline build, Screen2Bench build" width="100%"></p>
+<p align="center"><sub>Appeals and denials: the remittance work list (second baseline build, first Screen2Bench
+build; Claude Haiku 5.5).</sub></p>
+
+<p align="center"><img src="docs/images/fidelity-dme.png" alt="The patient list of DME: original application, baseline build, Screen2Bench build" width="100%"></p>
+<p align="center"><sub>DME: the patient list (first build of each; Claude Haiku 5.5).</sub></p>
+
+<p align="center"><sub>On both screens, the judge preferred the Screen2Bench build to both baseline builds.</sub></p>
+
+</details>
+
+<details>
+<summary><b>A Screen2Bench task and a baseline task for the same workflow</b> (DME, Claude Haiku 5.5)</summary>
+
+<br>
+
+<p align="center"><img src="docs/images/task-screen2bench.png" alt="A complete DME task written by Screen2Bench: the goal, what the goal leaves for the agent to find, the golden path, 13 state-based checks, 2 rubrics, and 0 of 27 simulated incorrect executions accepted" width="100%"></p>
+<p align="center"><sub>Screen2Bench (Build 1). The goal names neither the supplier nor the documents. The task
+passes the working-task test, and its validator rejects all 27 simulated incorrect executions.</sub></p>
+
+<p align="center"><img src="docs/images/task-baseline.png" alt="A DME task written by a baseline build: the goal, the progress note that no state-based check reads, the golden path, 6 state-based checks, 1 rubric, and 8 of 23 simulated incorrect executions accepted" width="100%"></p>
+<p align="center"><sub>Baseline (Build 1). Only the rubric covers the progress note, so executions that skip the
+note subject, the note text or the signature pass every state-based check. The validator accepts 8 of the 23
+simulated incorrect executions, and the task fails the working-task test.</sub></p>
+
+</details>
+
+<details>
+<summary><b>Measures and comparison protocol</b></summary>
+
+<br>
+
+- **Reference screens.** Recording frames for which a crawler finds a closely matching screen in the original
+  application. Screens that differ only in record-specific content form a cluster, and each cluster has equal weight.
+- **Visual preference.** A judge model sees a reference screen and one screenshot from each build, and picks the
+  closer one. A build loses a screen when only the other build has a matching screen; when neither has one, the
+  screen is a tie.
+- **Visual similarity.** The mean of content-region overlap, CIEDE2000 color similarity and multi-scale SSIM,
+  following Design2Code's screenshot evaluation. A missing screen scores 0.
+- **Text match.** OCR text lines of the reference and reconstructed screens, matched one to one and weighted by
+  normalized edit distance and position, scored as a weighted F1. A missing screen scores 0.
+- **Reach.** Reference screens reachable from the starting page: the two screens must be mutual best matches with a
+  score of at least 0.5. Reported, not scored as a win or loss.
+- **Task preference (new).** A judge model compares the HealthAdminBench task for a recorded workflow with the two
+  builds' complete task sets: coverage of the workflow, whether goals leave the decision to the agent, and whether
+  checks and rubrics assess the required changes.
+- **Working tasks.** An independent scoring script, which neither method sees, counts tasks that reset to an
+  unsolved state, accept their golden path and correct variants, reject simulated incorrect executions, and give the
+  agent every value it must enter.
+- **Check strength (new).** The share of stored values entered during a golden path that a deterministic check
+  verifies: entering the value wrongly must fail a check. Free text is excluded; rubrics grade it.
+- **Judge.** Both preference measures use Claude Opus 5.5 at medium effort, which never learns which method made
+  what. It answers 3 times in each presentation order. A screen or workflow is won only when the majority in both
+  orders favors the same build; otherwise it is a tie.
+- **Win, tie, loss.** Preference: a share of at least 0.65 is a win, at most 0.35 a loss. Visual similarity and text
+  match: the higher score wins, and scores within 5% of the larger one tie. Working tasks: more working tasks wins.
+  Check strength: the higher verified share wins.
+- **Builds with little to score.** A Screen2Bench build with no tasks loses on the three task measures; a baseline
+  build with no tasks loses them only when the Screen2Bench build has a working task. A build with tasks but no
+  applicable entered values loses on check strength.
+- **Sensitivity.** A win on working tasks or check strength must survive relaxing one task check and counting free
+  text in the check-strength denominator, or it counts as a tie.
+- **Stopping.** Every Screen2Bench build stopped before confirming all four of its internal completion criteria,
+  and was scored in its resulting state.
 
 </details>
 
@@ -216,18 +312,23 @@ Every clone serves the same four-endpoint contract, so any harness can drive it:
 The checks test the clone the way an agent meets it: screenshots at the agent's viewport and clicks at screen
 coordinates.
 
-A task Screen2Bench wrote, from the first appeals and denials build in the paper. The goal leaves the decision to the
-agent; the validator checks the route in the final state and gives every wrong route less than full credit:
+An evaluation task Screen2Bench wrote with Claude Haiku 5.5 for appeals and denials. The agent must decide how to
+route a denied claim, and the goal does not reveal the expected decision. The denial code suggests a clinical
+appeal, but the billed procedure does not match the diagnosis, so the claim needs coding review:
 
 <p align="center">
-  <img src="docs/images/sample-task.png" alt="A generated appeals and denials task: the goal, what is left to the agent, the 13-step golden path, the validator's checks and rubrics, and the scores of rejected runs" width="100%">
+  <img src="docs/images/sample-task.png" alt="A generated appeals and denials task: the goal, the hidden correct decision, the golden path in three parts with screens of the reconstructed environment, and the validator passing the golden path and failing the clinical-appeal run" width="100%">
 </p>
+<p align="center"><sub>The validator has five state-based checks and two rubrics. The golden path passes every state
+check, and each tested incorrect outcome fails at least one.</sub></p>
 
 ## Inside the plugin
 
 <p align="center">
-  <img src="docs/images/architecture.png" alt="Screen2Bench architecture: the orchestrator session, five skills, six agents, the clone project files, the hooks and the deterministic evidence gate" width="100%">
+  <img src="docs/images/architecture.png" alt="Screen2Bench architecture: the orchestrator session with the entry command and four stage skills, the recording, environment, task and verification stages with their agents and checks, and the hooks that gate the stages" width="100%">
 </p>
+<p align="center"><sub>The orchestrator delegates each stage to agents and scripts. Every builder is paired with an
+independent critic, and hooks gate the stages.</sub></p>
 
 ### Skills
 
@@ -270,7 +371,7 @@ but no clone yet, and
 | `read_guard.py` (before Read, Grep, Bash) | Refuses reading the plugin's own script source; the build runs the script instead |
 | `look_guard.py` (before Write, Edit, MultiEdit, NotebookEdit) | Keeps recorded frames out of `app/`, holds the first app write for the survey of the recordings, and holds the lead's own app writes until the shell unit commits |
 | `agent_guard.py` (before Agent, Task, Workflow) | Blocks builder spawns and workflows from the wrong folder or without the clone's secrets git hooks installed |
-| `post_tool.py` (after a tool call or its failure) | Logs what the build has looked at (`clone/.hooks/looked.json`) and shows the scoreboard; never refuses |
+| `post_tool.py` (after Read, Edit, Write, MultiEdit, NotebookEdit or Bash, or its failure) | Logs what the build has looked at (`clone/.hooks/looked.json`) and shows the scoreboard; never refuses |
 | `stop_nudge.py` (end of turn) | In a single-session build, holds a stop while the scoreboard lists open gaps or no `State: DONE` line is written (a bounded number of times per commit), and holds DONE while the server, environment or ship gate is RED or missing on the current commit. Elsewhere, asks once while `clone/NOW.md` lists open work |
 | `subagent_stop.py` (end of a subagent's turn) | Holds a build or task unit that stops with its work unfinished while the run has room |
 | `pre_compact.py` (before compaction) | Tells the compaction what the build must keep |
@@ -290,6 +391,7 @@ stated limit.
 | Script | Checks |
 |---|---|
 | `check_env.py` | Determinism, reset, answer leaks, debug parameters, broken values, load budget; renders `/` first |
+| `reach.py` | Which recorded screens a user can reach from the start page by clicking, never by typing a URL |
 | `walk_golden.py` | Replays each task's golden path with real input. Empty, navigation-only and wrong-decision end states must not pass |
 | `sweep_controls.py` | Clicks every visible control in every UI state, measured in painted pixels |
 | `check_tasks.py`, `task_lint.py` | Task validity, and static lint against the task standard |
@@ -344,49 +446,67 @@ python3 -m pytest -q tests
 
 </details>
 
+## Reproducing the paper
+
+| Setting | Value |
+|---|---|
+| Applications | HealthAdminBench prior authorization, appeals and denials, DME (synthetic data) |
+| Recordings | per application, an application tour and one or two complete workflows |
+| Methods | Claude Code with Screen2Bench; Claude Code alone |
+| Builds | 2 per arm, application and base model (12 per base model) |
+| Base models | Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, all at medium effort |
+| Claude Code | 2.1.330 |
+| Construction request | the same for every build apart from port numbers; Screen2Bench builds receive it after `/bench-clone:clone-from-videos`; given in the paper's appendix |
+| Plugin | the frozen development tree that matches 0.59.1 (see [Versions and provenance](#versions-and-provenance)) |
+| Judge | Claude Opus 5.5, medium effort, 3 samples per presentation order; prompts in the paper's appendix |
+
+This repository holds the plugin and its tests. The evaluation suite that computed the paper's measures (the
+crawler, visual similarity and text match, the judge harness, the working-task validator and the comparison rules),
+the builds themselves and the per-pair results are not part of this release.
+
 ## Versions and provenance
 
-- **Paper version.** The paper's builds ran a development tree frozen for its final round. 0.56.0 is the release
-  with identical behaviour: apart from `plugin.json` and the README, every non-Python file is byte-identical, and
-  every Python file is the same code apart from comments and docstrings (checked by comparing syntax trees with the
-  frozen tree, which is not part of this repository). 0.56.1 and 0.56.2 change documentation and metadata only.
-- **0.59.0 and 0.59.1.** 0.59.0 is 0.56.0 with the personal-data hiding removed (the replacement data, the
-  personal-data scans and holds, and the `phi-reviewer` agent), so recorded values ship verbatim; 0.59.1 fixes three
-  checks that reported working screens as missing. 0.57 and 0.58 were development versions and were never released.
-  The Results above were measured on 0.56.0, not on 0.59.
+- **Paper version.** The paper's builds ran a frozen development tree. 0.59.1 matches it file for file: every
+  non-Python file is byte-identical apart from `bench-clone/README.md` and two URL fields of `plugin.json`, and every
+  Python file is the same code apart from comments, docstrings and the `pass` lines that stand in for some docstrings
+  (checked by comparing syntax trees; the frozen tree is not part of this repository).
+- **0.59.0 and 0.59.1.** 0.59.0 removes the personal-data hiding (the replacement data, the personal-data scans and
+  holds, and the `phi-reviewer` agent), so recorded values ship verbatim. 0.59.1 fixes three checks that reported
+  working screens as missing. 0.57 and 0.58 were development versions and were never released.
 - **[CHANGELOG.md](CHANGELOG.md)** records every version and what it changed.
-- **[PROVENANCE.md](PROVENANCE.md)** records which checks came from the development loop.
+- **In-sample results.** The plugin was developed on the paper's three applications, so its results there are
+  in-sample. [PROVENANCE.md](PROVENANCE.md) records what that development loop put into the plugin.
 
 ## Limits
 
+- **The whole framework was tested, not each part.** The paper compares the complete plugin with Claude Code alone;
+  it does not isolate what each component, such as the critic and verifier agents, contributes.
 - **Video shows only what happened.** Hover states, keyboard shortcuts and timing are not visible in a recording.
   The build decides them and lists each under *Open questions*.
 - **Rubric evals need a harness.** The bundled scripts skip `llm_judge` evals. Score them with a harness that runs
   them, such as HealthAdminBench's.
 - **Browser-only state needs a mirror.** Apps that keep state only in the browser need a small server mirror to
   serve the contract.
-- **Fidelity is measured against the recordings.** `fidelity.py` compares the clone with the recordings, not with
-  the original app. It warns; it does not gate. When it was introduced (0.6.0), its WARN named 22 of 25 held-out
-  injected defects (renamed or removed labels, moved panels, removed controls), with 3 false alarms in 50 rerun
-  pairs.
-- **Ranking agents needs the original.** Whether a clone ranks agents like the original can only be checked against
-  the original (`rank_check.py`); passing every internal check does not show it. Replaying nine models' stored
-  episodes on two fax-portal builds that both passed the checks of the 0.6 era, one build kept 7 of 10 separated
-  model pairs and the other separated none.
+- **Fidelity is measured against the recordings.** `fidelity.py` compares the reconstructed environment with the
+  recordings, not with the original application. It warns; it does not gate. When it was introduced (0.6.0), its
+  WARN named 22 of 25 held-out injected defects (renamed or removed labels, moved panels, removed controls), with 3
+  false alarms in 50 rerun pairs.
+- **Ranking agents needs the original.** Whether a reconstructed environment ranks agents like the original can only
+  be checked against the original (`rank_check.py`); passing every internal check does not show it. Replaying nine
+  models' stored episodes on two fax-portal builds that both passed the checks of the 0.6 era, one build kept 7 of 10
+  separated model pairs and the other separated none.
 
 ## Citation
 
-If you use Screen2Bench, please cite the software ([CITATION.cff](CITATION.cff)). A paper citation will be added
-once the paper is public.
+The citation will be added here when the paper is public. Until then, cite the software release with
+[CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
 
 ```bibtex
-@software{maheshwari2026screen2bench,
-  author  = {Maheshwari, Yash},
-  title   = {Screen2Bench (bench-clone): a Claude Code plugin that turns screen recordings of a web app
-             into a benchmark environment for computer-use agents},
-  version = {0.59.1},
-  year    = {2026},
-  url     = {https://github.com/som-shahlab/screen2bench}
+@article{screen2bench2026,
+  title   = {Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks},
+  author  = {TBD},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026}
 }
 ```
 

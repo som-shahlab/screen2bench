@@ -15,7 +15,7 @@
 
 ## 0.59.0
 
-0.56.0's behaviour (development 0.53.20, the tree the paper's final round froze) with the personal-data hiding removed:
+0.56.0's behaviour (development 0.53.20, the tree frozen for the previous draft of the paper) with the personal-data hiding removed:
 recorded values ship verbatim. 0.57 and 0.58 were development versions and were never released.
 
 Deliberate behaviour changes: the DONE hold reads the gates result (server, check_env, ship) where it read the privacy
@@ -57,8 +57,8 @@ Documentation, metadata, CI and two tests only; behaviour is identical to 0.56.0
 
 - README figures are the paper's own: the three-stage pipeline, the architecture, the original / plain / plugin
   screens of each application, and a generated task. They replace the drawn diagram. Images live in `docs/images/`.
-- README follows the final paper: 63 wins, 7 ties and 2 losses of 72 (check strength is the share of entered values
-  read, 8/4/0); three stages; the shortfalls table as the paper states it (plain builds look at one or two
+- README follows the previous draft of the paper: 63 wins, 7 ties and 2 losses of 72 (check strength is the share of
+  entered values read, 8/4/0); three stages; the shortfalls table as the paper states it (plain builds look at one or two
   screenshots of their clone and test each validator on its golden path and at most one usual wrong answer); the
   request and the shared limits, which every plugin build reached before all four completion criteria held.
 - CI: `actions/checkout`, `setup-python` and `setup-node` move to their v7 majors (Node 24 runtime; GitHub
@@ -77,15 +77,16 @@ Documentation and metadata only; no skill, agent, hook or script changes, so beh
   checker variable no longer exists; `BENCH_CLONE_DRIVER` gates one check in `tests/test_holds.py`).
 - The project is named Screen2Bench, as in the paper; the plugin package stays `bench-clone`.
 - `homepage`, `repository` and CITATION's `repository-code` point at `som-shahlab/screen2bench`.
-- Which version the paper reports: its results come from the fourth scored round, whose tree 0.56.0 matches. The
-  0.52.0 entry below and PROVENANCE.md said 0.52.0, which was scored for an earlier draft; both now say so.
+- Which version the previous draft of the paper reports: its results came from the fourth scored round, whose tree
+  0.56.0 matches. The 0.52.0 entry below and PROVENANCE.md said 0.52.0, which was scored for an earlier draft; both
+  now say so.
 
 ## 0.56.0
 
 0.55.0 plus the fixes for its two known issues and two wording changes; nothing else from the later development
 versions. Behaviour is identical to the tree frozen for the fourth scored round (development 0.53.20: every skill,
 agent and hook AST-identical with docstrings aside, other files byte-identical; plugin.json and README aside). The
-paper reports that round.
+previous draft of the paper reported that round.
 
 - The scaffold commit adds the workspace's `tasks` link (only the link, never a given tasks folder), and the guard
   refuses moving, unlinking or replacing it; creating a missing link stays allowed.
@@ -169,12 +170,13 @@ part of clean2.10. The changes were designed after seeing these apps' results (i
 ## 0.52.0
 
 The 0.51.3-clean2 line up to clean2.8: the version whose builds were scored for an earlier draft of the paper (the
-paper's final results come from the tree that 0.56.0 matches). Behaviour is identical to
-the frozen tree the scored builds ran (`plugin-v0513c28-frozen`): every skill, agent and hook file matches byte for
-byte, or by AST for Python files (comments and docstrings aside); only the plugin.json description and homepage and
-the plugin README differ. Scored builds: Claude Haiku 5.5, medium effort, $12 / 120 min caps, two builds per app on
-the three HealthAdminBench apps against a no-plugin build with the same pins, scored by a frozen scorer the plugin
-never reads. The changes were designed after seeing these apps' results (in-sample); n = 2 builds per app.
+previous draft's results came from the tree that 0.56.0 matches; the final paper's from the tree that 0.59.1 matches).
+Behaviour is identical to the frozen tree the scored builds ran (`plugin-v0513c28-frozen`): every skill, agent and
+hook file matches byte for byte, or by AST for Python files (comments and docstrings aside); only the plugin.json
+description and homepage and the plugin README differ. Scored builds: Claude Haiku 5.5, medium effort, $12 / 120 min
+caps, two builds per app on the three HealthAdminBench apps against a no-plugin build with the same pins, scored by a
+frozen scorer the plugin never reads. The changes were designed after seeing these apps' results (in-sample); n = 2
+builds per app.
 
 - Clean-room pass: the shipped brand list holds no names, comments and docstrings carry no build-specific facts, the
   golden walker names a label-wrapped field by its accessible name.

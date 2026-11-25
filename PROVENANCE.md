@@ -117,8 +117,8 @@ Python files).
 
 ## 0.53.0 to 0.56.0
 Every change from 0.53.0 to 0.56.0 was also designed after seeing scored builds on the same three HealthAdminBench
-apps. The paper's results come from builds of the tree that 0.56.0 matches, so they are in-sample for this version
-too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
+apps. The previous draft of the paper reported builds of the tree that 0.56.0 matches, so those results are in-sample
+for this version too. CHANGELOG.md describes each version's changes. Unlike the 0.52.0 section, this one does not audit what
 these changes read.
 
 ## 0.59.0 and 0.59.1
@@ -132,4 +132,5 @@ The scored builds of 0.59.1 (Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5, medium e
 frozen tree `plugin-c23-0591-frozen` (development commit 7e07adb). It matches this release's `bench-clone/` file for
 file: the same 126 files; every Python file is equal by AST once comments, docstrings and the `pass` lines that stand in
 for some docstrings in the frozen copy are removed, and every other file (skills, agents, hooks.json) is byte for byte
-equal except `bench-clone/README.md` and the `homepage` and `repository` fields of `plugin.json`.
+equal except `bench-clone/README.md` and the `homepage` and `repository` fields of `plugin.json`. These are the
+builds the paper reports, so its results are in-sample for this version too.
