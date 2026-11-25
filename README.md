@@ -43,14 +43,23 @@ A benchmark needs two things: **environment fidelity** (does the reconstructed e
 and **task quality** (are the tasks solvable, and do their checks catch wrong outcomes?). Each challenge below has a
 Screen2Bench mechanism aimed at it and a measure in the paper that evaluates it.
 
-| | Challenge | Screen2Bench mechanism | Measure |
-|---|---|---|---|
-| **Environment fidelity** | Missing or altered text | Builders get each screen's OCR-extracted text | Text match |
-| | Visual mismatch | A critic agent compares screens with the recordings | Visual preference, visual similarity |
-| | Unreachable screens | A crawler clicks through the reconstructed environment to every screen | Reach |
-| **Task quality** | Incomplete coverage | One task per recorded workflow, reviewed by a critic | Task preference (new) |
-| | Non-executable tasks | Golden paths are replayed in a freshly reset environment | Working tasks |
-| | Wrong outcomes pass | Deliberately wrong runs must fail the checks | Check strength (new), working tasks |
+<table>
+<thead>
+<tr><th align="left">Challenge</th><th align="left">Screen2Bench mechanism</th><th align="left">Measure</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="3"><b>Environment fidelity</b> · <i>Does the reconstructed environment match the recordings?</i></td></tr>
+<tr><td>Missing or altered text</td><td>Builders get each screen's OCR-extracted text</td><td>Text match</td></tr>
+<tr><td>Visual mismatch</td><td>A critic agent compares screens with the recordings</td><td>Visual preference, visual similarity</td></tr>
+<tr><td>Unreachable screens</td><td>A crawler clicks through the reconstructed environment to every screen</td><td>Reach</td></tr>
+<tr><td colspan="3"><b>Task quality</b> · <i>Are tasks solvable, and do checks catch wrong outcomes?</i></td></tr>
+<tr><td>Incomplete coverage</td><td>One task per recorded workflow, reviewed by a critic</td><td>Task preference<sup>†</sup></td></tr>
+<tr><td>Non-executable tasks</td><td>Golden paths are replayed in a freshly reset environment</td><td>Working tasks</td></tr>
+<tr><td>Wrong outcomes pass</td><td>Deliberately wrong runs must fail the checks</td><td>Check strength<sup>†</sup>, working tasks</td></tr>
+</tbody>
+</table>
+
+<sub><sup>†</sup> New measures introduced in this work.</sub>
 
 ## Results
 
@@ -64,33 +73,53 @@ Each application gets two Screen2Bench builds and two baseline builds per base m
 compared with each baseline build of its application, giving 12 build pairs and 72 comparisons (12 pairs × 6
 measures) per base model.
 
-| Base model | Visual preference | Visual similarity | Text match | Task preference | Working tasks | Check strength | **Overall** |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Claude Opus 5.5 | 12 | 12 | 12 | 11 | 12 | 12 | **71** / 72 |
-| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 1 / 0 |
-| Claude Sonnet 5.5 | 12 | 12 | 12 | 9 | 12 | 10 | **67** / 72 |
-| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 2 | 0 / 0 | 2 / 0 | 3 / 2 |
-| Claude Haiku 5.5 | 12 | 12 | 12 | 12 | 10 | 6 | **64** / 72 |
-| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 6 / 0 | 7 / 1 |
+<table>
+<thead>
+<tr><th></th><th colspan="3">Environment fidelity</th><th colspan="3">Task quality</th><th></th></tr>
+<tr><th></th><th>Visual<br>preference</th><th>Visual<br>similarity</th><th>Text<br>match</th><th>Task<br>preference</th><th>Working<br>tasks</th><th>Check<br>strength</th><th>Overall</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="8"><i>Claude Opus 5.5</i></td></tr>
+<tr><td><b>Wins</b> (of 12)</td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>11</b></td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>71</b>/72</td></tr>
+<tr><td>Ties / losses</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">1 / 0</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">1 / 0</td></tr>
+<tr><td colspan="8"><i>Claude Sonnet 5.5</i></td></tr>
+<tr><td><b>Wins</b> (of 12)</td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>9</b></td><td align="center"><b>12</b></td><td align="center"><b>10</b></td><td align="center"><b>67</b>/72</td></tr>
+<tr><td>Ties / losses</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">1 / 2</td><td align="center">0 / 0</td><td align="center">2 / 0</td><td align="center">3 / 2</td></tr>
+<tr><td colspan="8"><i>Claude Haiku 5.5</i></td></tr>
+<tr><td><b>Wins</b> (of 12)</td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>12</b></td><td align="center"><b>10</b></td><td align="center"><b>6</b></td><td align="center"><b>64</b>/72</td></tr>
+<tr><td>Ties / losses</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">0 / 0</td><td align="center">1 / 1</td><td align="center">6 / 0</td><td align="center">7 / 1</td></tr>
+</tbody>
+</table>
 
-<sub>Wins of Screen2Bench over Claude Code alone, out of 12 build pairs per measure. Reach is reported separately and
-excluded. The same builds take part in several pairs, so the 72 outcomes summarize relative performance; they are
-not 72 independent runs.</sub>
+<sub>Wins of Screen2Bench over Claude Code alone, with ties and losses below. Each measure compares twelve matched build
+pairs (three applications × two Screen2Bench builds × two baseline builds), giving 72 comparisons per base model.
+Reach is reported separately and excluded. The same builds take part in several pairs, so the 72 outcomes summarize
+relative performance; they are not 72 independent runs.</sub>
 
 With every base model, Screen2Bench wins every comparison on environment fidelity (36 of 36 each). Per
-application, with Claude Opus 5.5 (two builds per method pooled; better value in bold):
+application, with Claude Opus 5.5:
 
-| Measure | Prior auth.: Screen2Bench | Prior auth.: baseline | Appeals and denials: Screen2Bench | Appeals and denials: baseline | DME: Screen2Bench | DME: baseline |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Visual similarity (0-1) | **0.73** | 0.45 | **0.89** | 0.65 | **0.85** | 0.63 |
-| Text match (0-1) | **0.75** | 0.34 | **0.88** | 0.59 | **0.78** | 0.64 |
-| Reach (reference screens reached) | **13**/16 | 11/16 | **4**/4 | 3/4 | **10**/10 | 9/10 |
-| Working tasks (of generated) | **13**/15 | 2/14 | **12**/13 | 4/19 | **12**/12 | 0/13 |
-| Check strength (% of entered values verified) | **100%** | 82% | **100%** | 77% | **100%** | 63% |
+<table>
+<thead>
+<tr><th rowspan="2" align="left">Measure</th><th colspan="2">Prior authorization</th><th colspan="2">Appeals and denials</th><th colspan="2">DME</th></tr>
+<tr><th>Screen2Bench</th><th>Claude Code alone</th><th>Screen2Bench</th><th>Claude Code alone</th><th>Screen2Bench</th><th>Claude Code alone</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="7"><b>Environment fidelity</b></td></tr>
+<tr><td>Visual similarity (0–1)</td><td align="center"><b>0.73</b></td><td align="center">0.45</td><td align="center"><b>0.89</b></td><td align="center">0.65</td><td align="center"><b>0.85</b></td><td align="center">0.63</td></tr>
+<tr><td>Text match (0–1)</td><td align="center"><b>0.75</b></td><td align="center">0.34</td><td align="center"><b>0.88</b></td><td align="center">0.59</td><td align="center"><b>0.78</b></td><td align="center">0.64</td></tr>
+<tr><td>Reach (screens reached)</td><td align="center"><b>13</b>/16</td><td align="center">11/16</td><td align="center"><b>4</b>/4</td><td align="center">3/4</td><td align="center"><b>10</b>/10</td><td align="center">9/10</td></tr>
+<tr><td colspan="7"><b>Task quality</b></td></tr>
+<tr><td>Working tasks (of generated)</td><td align="center"><b>13</b>/15</td><td align="center">2/14</td><td align="center"><b>12</b>/13</td><td align="center">4/19</td><td align="center"><b>12</b>/12</td><td align="center">0/13</td></tr>
+<tr><td>Check strength (% verified)</td><td align="center"><b>100%</b></td><td align="center">82%</td><td align="center"><b>100%</b></td><td align="center">77%</td><td align="center"><b>100%</b></td><td align="center">63%</td></tr>
+</tbody>
+</table>
 
-<sub>Visual similarity and text match are averaged over builds; reach and working tasks are pooled counts. Visual
-and task preference are pairwise and appear in the table above. Every build's scores, for all three base models, are
-under *Every build's scores* below.</sub>
+<sub>Results per application with Claude Opus 5.5, pooling the two builds of Screen2Bench and of Claude Code alone.
+Visual similarity and text match are averaged over builds; reach and working tasks are pooled counts; check strength
+is the share of entered values that a check verifies. Bold marks the better method. Visual and task preference are
+pairwise and appear in the table above. Every build's scores, for all three base models, are under
+<i>Every build's scores</i> below.</sub>
 
 The results also have losses and exceptions:
 
@@ -111,32 +140,38 @@ The results also have losses and exceptions:
 
 <br>
 
-Columns 1 and 2 are the two builds of each method. Reach counts reached reference screens, working tasks counts
-working tasks out of generated tasks, and check strength counts verified values out of applicable entered values.
+<table>
+<thead>
+<tr><th rowspan="3" align="left">Measure</th><th colspan="4">Prior authorization</th><th colspan="4">Appeals and denials</th><th colspan="4">DME</th></tr>
+<tr><th colspan="2">Screen2Bench</th><th colspan="2">Claude Code alone</th><th colspan="2">Screen2Bench</th><th colspan="2">Claude Code alone</th><th colspan="2">Screen2Bench</th><th colspan="2">Claude Code alone</th></tr>
+<tr><th>1</th><th>2</th><th>1</th><th>2</th><th>1</th><th>2</th><th>1</th><th>2</th><th>1</th><th>2</th><th>1</th><th>2</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="13"><i>Claude Opus 5.5</i></td></tr>
+<tr><td>Visual similarity</td><td align="center">0.88</td><td align="center">0.59</td><td align="center">0.48</td><td align="center">0.42</td><td align="center">0.90</td><td align="center">0.89</td><td align="center">0.69</td><td align="center">0.62</td><td align="center">0.86</td><td align="center">0.83</td><td align="center">0.66</td><td align="center">0.60</td></tr>
+<tr><td>Text match</td><td align="center">0.91</td><td align="center">0.59</td><td align="center">0.35</td><td align="center">0.34</td><td align="center">0.88</td><td align="center">0.88</td><td align="center">0.73</td><td align="center">0.45</td><td align="center">0.78</td><td align="center">0.77</td><td align="center">0.70</td><td align="center">0.58</td></tr>
+<tr><td>Reach</td><td align="center">7/8</td><td align="center">6/8</td><td align="center">5/8</td><td align="center">6/8</td><td align="center">2/2</td><td align="center">2/2</td><td align="center">2/2</td><td align="center">1/2</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">4/5</td></tr>
+<tr><td>Working tasks</td><td align="center">8/10</td><td align="center">5/5</td><td align="center">1/7</td><td align="center">1/7</td><td align="center">7/8</td><td align="center">5/5</td><td align="center">4/9</td><td align="center">0/10</td><td align="center">7/7</td><td align="center">5/5</td><td align="center">0/6</td><td align="center">0/7</td></tr>
+<tr><td>Check strength</td><td align="center">56/56</td><td align="center">24/24</td><td align="center">47/59</td><td align="center">47/55</td><td align="center">22/22</td><td align="center">11/11</td><td align="center">57/70</td><td align="center">39/54</td><td align="center">23/23</td><td align="center">14/14</td><td align="center">2/3</td><td align="center">8/13</td></tr>
+<tr><td colspan="13"><i>Claude Sonnet 5.5</i></td></tr>
+<tr><td>Visual similarity</td><td align="center">0.79</td><td align="center">0.83</td><td align="center">0.42</td><td align="center">0.38</td><td align="center">0.88</td><td align="center">0.86</td><td align="center">0.50</td><td align="center">0.52</td><td align="center">0.81</td><td align="center">0.82</td><td align="center">0.49</td><td align="center">0.54</td></tr>
+<tr><td>Text match</td><td align="center">0.91</td><td align="center">0.88</td><td align="center">0.34</td><td align="center">0.28</td><td align="center">0.78</td><td align="center">0.86</td><td align="center">0.29</td><td align="center">0.24</td><td align="center">0.78</td><td align="center">0.72</td><td align="center">0.18</td><td align="center">0.22</td></tr>
+<tr><td>Reach</td><td align="center">7/8</td><td align="center">7/8</td><td align="center">7/8</td><td align="center">6/8</td><td align="center">2/2</td><td align="center">2/2</td><td align="center">1/2</td><td align="center">2/2</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">3/5</td></tr>
+<tr><td>Working tasks</td><td align="center">8/8</td><td align="center">5/8</td><td align="center">2/4</td><td align="center">0/4</td><td align="center">6/6</td><td align="center">6/6</td><td align="center">4/5</td><td align="center">0/6</td><td align="center">4/4</td><td align="center">1/5</td><td align="center">0/5</td><td align="center">0/5</td></tr>
+<tr><td>Check strength</td><td align="center">55/55</td><td align="center">12/12</td><td align="center">16/16</td><td align="center">0/0</td><td align="center">11/11</td><td align="center">6/6</td><td align="center">21/22</td><td align="center">0/0</td><td align="center">15/15</td><td align="center">5/5</td><td align="center">0/0</td><td align="center">17/22</td></tr>
+<tr><td colspan="13"><i>Claude Haiku 5.5</i></td></tr>
+<tr><td>Visual similarity</td><td align="center">0.55</td><td align="center">0.75</td><td align="center">0.39</td><td align="center">0.35</td><td align="center">0.78</td><td align="center">0.76</td><td align="center">0.40</td><td align="center">0.55</td><td align="center">0.76</td><td align="center">0.77</td><td align="center">0.47</td><td align="center">0.47</td></tr>
+<tr><td>Text match</td><td align="center">0.51</td><td align="center">0.78</td><td align="center">0.38</td><td align="center">0.24</td><td align="center">0.71</td><td align="center">0.59</td><td align="center">0.21</td><td align="center">0.18</td><td align="center">0.75</td><td align="center">0.75</td><td align="center">0.21</td><td align="center">0.36</td></tr>
+<tr><td>Reach</td><td align="center">6/8</td><td align="center">7/8</td><td align="center">8/8</td><td align="center">7/8</td><td align="center">2/2</td><td align="center">1/2</td><td align="center">1/2</td><td align="center">0/2</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">4/5</td><td align="center">3/5</td></tr>
+<tr><td>Working tasks</td><td align="center">5/5</td><td align="center">5/5</td><td align="center">0/4</td><td align="center">1/4</td><td align="center">3/3</td><td align="center">4/4</td><td align="center">4/4</td><td align="center">0/4</td><td align="center">4/4</td><td align="center">3/3</td><td align="center">0/4</td><td align="center">2/4</td></tr>
+<tr><td>Check strength</td><td align="center">22/22</td><td align="center">32/32</td><td align="center">18/26</td><td align="center">22/27</td><td align="center">3/3</td><td align="center">4/4</td><td align="center">8/8</td><td align="center">14/14</td><td align="center">13/13</td><td align="center">10/10</td><td align="center">5/6</td><td align="center">6/6</td></tr>
+</tbody>
+</table>
 
-| Measure | PA: S2B 1 | PA: S2B 2 | PA: base 1 | PA: base 2 | A&D: S2B 1 | A&D: S2B 2 | A&D: base 1 | A&D: base 2 | DME: S2B 1 | DME: S2B 2 | DME: base 1 | DME: base 2 |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| ***Claude Opus 5.5*** | | | | | | | | | | | | |
-| Visual similarity | 0.88 | 0.59 | 0.48 | 0.42 | 0.90 | 0.89 | 0.69 | 0.62 | 0.86 | 0.83 | 0.66 | 0.60 |
-| Text match | 0.91 | 0.59 | 0.35 | 0.34 | 0.88 | 0.88 | 0.73 | 0.45 | 0.78 | 0.77 | 0.70 | 0.58 |
-| Reach | 7/8 | 6/8 | 5/8 | 6/8 | 2/2 | 2/2 | 2/2 | 1/2 | 5/5 | 5/5 | 5/5 | 4/5 |
-| Working tasks | 8/10 | 5/5 | 1/7 | 1/7 | 7/8 | 5/5 | 4/9 | 0/10 | 7/7 | 5/5 | 0/6 | 0/7 |
-| Check strength | 56/56 | 24/24 | 47/59 | 47/55 | 22/22 | 11/11 | 57/70 | 39/54 | 23/23 | 14/14 | 2/3 | 8/13 |
-| ***Claude Sonnet 5.5*** | | | | | | | | | | | | |
-| Visual similarity | 0.79 | 0.83 | 0.42 | 0.38 | 0.88 | 0.86 | 0.50 | 0.52 | 0.81 | 0.82 | 0.49 | 0.54 |
-| Text match | 0.91 | 0.88 | 0.34 | 0.28 | 0.78 | 0.86 | 0.29 | 0.24 | 0.78 | 0.72 | 0.18 | 0.22 |
-| Reach | 7/8 | 7/8 | 7/8 | 6/8 | 2/2 | 2/2 | 1/2 | 2/2 | 5/5 | 5/5 | 5/5 | 3/5 |
-| Working tasks | 8/8 | 5/8 | 2/4 | 0/4 | 6/6 | 6/6 | 4/5 | 0/6 | 4/4 | 1/5 | 0/5 | 0/5 |
-| Check strength | 55/55 | 12/12 | 16/16 | 0/0 | 11/11 | 6/6 | 21/22 | 0/0 | 15/15 | 5/5 | 0/0 | 17/22 |
-| ***Claude Haiku 5.5*** | | | | | | | | | | | | |
-| Visual similarity | 0.55 | 0.75 | 0.39 | 0.35 | 0.78 | 0.76 | 0.40 | 0.55 | 0.76 | 0.77 | 0.47 | 0.47 |
-| Text match | 0.51 | 0.78 | 0.38 | 0.24 | 0.71 | 0.59 | 0.21 | 0.18 | 0.75 | 0.75 | 0.21 | 0.36 |
-| Reach | 6/8 | 7/8 | 8/8 | 7/8 | 2/2 | 1/2 | 1/2 | 0/2 | 5/5 | 5/5 | 4/5 | 3/5 |
-| Working tasks | 5/5 | 5/5 | 0/4 | 1/4 | 3/3 | 4/4 | 4/4 | 0/4 | 4/4 | 3/3 | 0/4 | 2/4 |
-| Check strength | 22/22 | 32/32 | 18/26 | 22/27 | 3/3 | 4/4 | 8/8 | 14/14 | 13/13 | 10/10 | 5/6 | 6/6 |
-
-<sub>PA = prior authorization, A&D = appeals and denials, S2B = Screen2Bench, base = baseline (Claude Code
-alone).</sub>
+<sub>Performance of each build of Screen2Bench and of Claude Code alone; columns 1 and 2 are the two builds of each
+method. For Claude Opus 5.5, the per-application table above averages the unrounded visual similarity and text match
+of the two builds and pools the counts. Reach counts reached reference screens, working tasks counts working tasks
+out of generated tasks, and check strength counts verified values out of applicable entered values.</sub>
 
 </details>
 
