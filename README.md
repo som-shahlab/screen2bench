@@ -66,39 +66,79 @@ measures) per base model.
 
 | Base model | Visual preference | Visual similarity | Text match | Task preference | Working tasks | Check strength | **Overall** |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Claude Haiku 5.5 | 12 | 12 | 12 | 12 | 10 | 6 | **64** / 72 |
-| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 6 / 0 | 7 / 1 |
+| Claude Opus 5.5 | 12 | 12 | 12 | 11 | 12 | 12 | **71** / 72 |
+| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 1 / 0 |
 | Claude Sonnet 5.5 | 12 | 12 | 12 | 9 | 12 | 10 | **67** / 72 |
 | &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 2 | 0 / 0 | 2 / 0 | 3 / 2 |
-| Claude Opus 5.5 | | | | | | | *being scored* |
+| Claude Haiku 5.5 | 12 | 12 | 12 | 12 | 10 | 6 | **64** / 72 |
+| &nbsp;&nbsp;*ties / losses* | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 6 / 0 | 7 / 1 |
 
 <sub>Wins of Screen2Bench over Claude Code alone, out of 12 build pairs per measure. Reach is reported separately and
 excluded. The same builds take part in several pairs, so the 72 outcomes summarize relative performance; they are
 not 72 independent runs.</sub>
 
-With both scored base models, Screen2Bench wins every comparison on environment fidelity (36 of 36 each). Per
-application, with Claude Haiku 5.5 (two builds per method pooled; better value in bold):
+With every base model, Screen2Bench wins every comparison on environment fidelity (36 of 36 each). Per
+application, with Claude Opus 5.5 (two builds per method pooled; better value in bold):
 
 | Measure | Prior auth.: Screen2Bench | Prior auth.: baseline | Appeals and denials: Screen2Bench | Appeals and denials: baseline | DME: Screen2Bench | DME: baseline |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Visual similarity (0-1) | **0.65** | 0.37 | **0.77** | 0.48 | **0.77** | 0.47 |
-| Text match (0-1) | **0.65** | 0.31 | **0.65** | 0.20 | **0.75** | 0.28 |
-| Reach (reference screens reached) | 13/16 | **15**/16 | **3**/4 | 1/4 | **10**/10 | 7/10 |
-| Working tasks (of generated) | **10**/10 | 1/8 | **7**/7 | 4/8 | **7**/7 | 2/8 |
-| Check strength (% of entered values verified) | **100%** | 75% | 100% | 100% | **100%** | 92% |
+| Visual similarity (0-1) | **0.73** | 0.45 | **0.89** | 0.65 | **0.85** | 0.63 |
+| Text match (0-1) | **0.75** | 0.34 | **0.88** | 0.59 | **0.78** | 0.64 |
+| Reach (reference screens reached) | **13**/16 | 11/16 | **4**/4 | 3/4 | **10**/10 | 9/10 |
+| Working tasks (of generated) | **13**/15 | 2/14 | **12**/13 | 4/19 | **12**/12 | 0/13 |
+| Check strength (% of entered values verified) | **100%** | 82% | **100%** | 77% | **100%** | 63% |
 
 <sub>Visual similarity and text match are averaged over builds; reach and working tasks are pooled counts. Visual
-and task preference are pairwise and appear in the table above.</sub>
+and task preference are pairwise and appear in the table above. Every build's scores, for all three base models, are
+under *Every build's scores* below.</sub>
 
 The results also have losses and exceptions:
 
-- **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
-  four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. On prior authorization the
-  baseline builds reach more reference screens (15 of 16, against 13).
+- **Claude Opus 5.5.** No losses. The one tie is on task preference for DME (Screen2Bench Build 1 against baseline
+  Build 1), where the judge's majority answer changes when the two task sets swap places.
 - **Claude Sonnet 5.5.** Both losses are on task preference for appeals and denials, where the judge prefers the
-  baseline tasks to those of the second Screen2Bench build. Six of the ten check-strength wins come from the rule
-  for builds without applicable entered values: three baseline builds write tasks but no entered value a check
-  could verify.
+  baseline tasks to those of the second Screen2Bench build. The three ties are a task-preference tie for DME and two
+  check-strength ties for prior authorization, where both builds verify every applicable entered value. Six of the
+  ten check-strength wins come from the rule for builds without applicable entered values: three baseline builds
+  write tasks but enter no applicable values.
+- **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
+  four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. The other six ties are on
+  check strength (all four appeals-and-denials pairs and two DME pairs), where both builds verify every applicable
+  entered value. On prior authorization the baseline builds reach more reference screens (15 of 16, against 13).
+
+<details>
+<summary><b>Every build's scores</b> (all three base models)</summary>
+
+<br>
+
+Columns 1 and 2 are the two builds of each method. Reach counts reached reference screens, working tasks counts
+working tasks out of generated tasks, and check strength counts verified values out of applicable entered values.
+
+| Measure | PA: S2B 1 | PA: S2B 2 | PA: base 1 | PA: base 2 | A&D: S2B 1 | A&D: S2B 2 | A&D: base 1 | A&D: base 2 | DME: S2B 1 | DME: S2B 2 | DME: base 1 | DME: base 2 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| ***Claude Opus 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.88 | 0.59 | 0.48 | 0.42 | 0.90 | 0.89 | 0.69 | 0.62 | 0.86 | 0.83 | 0.66 | 0.60 |
+| Text match | 0.91 | 0.59 | 0.35 | 0.34 | 0.88 | 0.88 | 0.73 | 0.45 | 0.78 | 0.77 | 0.70 | 0.58 |
+| Reach | 7/8 | 6/8 | 5/8 | 6/8 | 2/2 | 2/2 | 2/2 | 1/2 | 5/5 | 5/5 | 5/5 | 4/5 |
+| Working tasks | 8/10 | 5/5 | 1/7 | 1/7 | 7/8 | 5/5 | 4/9 | 0/10 | 7/7 | 5/5 | 0/6 | 0/7 |
+| Check strength | 56/56 | 24/24 | 47/59 | 47/55 | 22/22 | 11/11 | 57/70 | 39/54 | 23/23 | 14/14 | 2/3 | 8/13 |
+| ***Claude Sonnet 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.79 | 0.83 | 0.42 | 0.38 | 0.88 | 0.86 | 0.50 | 0.52 | 0.81 | 0.82 | 0.49 | 0.54 |
+| Text match | 0.91 | 0.88 | 0.34 | 0.28 | 0.78 | 0.86 | 0.29 | 0.24 | 0.78 | 0.72 | 0.18 | 0.22 |
+| Reach | 7/8 | 7/8 | 7/8 | 6/8 | 2/2 | 2/2 | 1/2 | 2/2 | 5/5 | 5/5 | 5/5 | 3/5 |
+| Working tasks | 8/8 | 5/8 | 2/4 | 0/4 | 6/6 | 6/6 | 4/5 | 0/6 | 4/4 | 1/5 | 0/5 | 0/5 |
+| Check strength | 55/55 | 12/12 | 16/16 | 0/0 | 11/11 | 6/6 | 21/22 | 0/0 | 15/15 | 5/5 | 0/0 | 17/22 |
+| ***Claude Haiku 5.5*** | | | | | | | | | | | | |
+| Visual similarity | 0.55 | 0.75 | 0.39 | 0.35 | 0.78 | 0.76 | 0.40 | 0.55 | 0.76 | 0.77 | 0.47 | 0.47 |
+| Text match | 0.51 | 0.78 | 0.38 | 0.24 | 0.71 | 0.59 | 0.21 | 0.18 | 0.75 | 0.75 | 0.21 | 0.36 |
+| Reach | 6/8 | 7/8 | 8/8 | 7/8 | 2/2 | 1/2 | 1/2 | 0/2 | 5/5 | 5/5 | 4/5 | 3/5 |
+| Working tasks | 5/5 | 5/5 | 0/4 | 1/4 | 3/3 | 4/4 | 4/4 | 0/4 | 4/4 | 3/3 | 0/4 | 2/4 |
+| Check strength | 22/22 | 32/32 | 18/26 | 22/27 | 3/3 | 4/4 | 8/8 | 14/14 | 13/13 | 10/10 | 5/6 | 6/6 |
+
+<sub>PA = prior authorization, A&D = appeals and denials, S2B = Screen2Bench, base = baseline (Claude Code
+alone).</sub>
+
+</details>
 
 <p align="center">
   <img src="docs/images/fidelity-pa.png" alt="The coverage and authorization screen of prior authorization: the original application on top, a baseline build bottom left, a Screen2Bench build bottom right" width="100%">
@@ -414,13 +454,13 @@ python3 -m pytest -q tests
 | Recordings | per application, an application tour and one or two complete workflows |
 | Methods | Claude Code with Screen2Bench; Claude Code alone |
 | Builds | 2 per arm, application and base model (12 per base model) |
-| Base models | Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5, all at medium effort |
+| Base models | Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, all at medium effort |
 | Claude Code | 2.1.330 |
-| Construction request | the same for both arms; given in the paper's appendix |
+| Construction request | the same for every build apart from port numbers; Screen2Bench builds receive it after `/bench-clone:clone-from-videos`; given in the paper's appendix |
 | Plugin | the frozen development tree that matches 0.59.1 (see [Versions and provenance](#versions-and-provenance)) |
 | Judge | Claude Opus 5.5, medium effort, 3 samples per presentation order; prompts in the paper's appendix |
 
-This repository holds the plugin and its tests. The evaluation suite that computed the paper's six measures (the
+This repository holds the plugin and its tests. The evaluation suite that computed the paper's measures (the
 crawler, visual similarity and text match, the judge harness, the working-task validator and the comparison rules),
 the builds themselves and the per-pair results are not part of this release.
 
