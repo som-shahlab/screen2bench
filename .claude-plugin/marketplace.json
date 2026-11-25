@@ -11,7 +11,7 @@
     {
       "name": "bench-clone",
       "source": "./bench-clone",
-      "description": "Turn screen recordings of a healthcare web app into a resettable clone with tasks, deterministic evals and checks for computer-use agents."
+      "description": "Turn 1-10 screen recordings of a web app (healthcare admin software included) into a resettable clone with tasks and deterministic evals that computer-use agents can be benchmarked on."
     }
   ]
 }
