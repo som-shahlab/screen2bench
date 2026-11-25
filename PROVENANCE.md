@@ -29,7 +29,7 @@ thresholds, came from scored losses on development apps:
 - One single-screen look in the fast check; screen-list completeness before tasks; inert recorded controls; recorded
   fold and as-loaded entry checks (the brief states a 1280x720 viewport).
 - A workflow field per task, two tasks per workflow, no twin outcomes, no padding, the 20-80 action length WARN (from
-  the development task-accuracy plan, not the build request), unread fetch replies, unique locators, the workflow hold, filler date pool, top band and one
+  the development task-accuracy plan, not the build request), unread fetch replies, unique locators, the workflow hold, top band and one
   chrome owner, the exact-name hint, and walker fixes made where it disagreed with the validator on scored tasks (select
   by visible label, type after a click, accessible-name lookup, native-select-only select).
 - The seed check (0.23 on): the first 3 records of every list carry each kind of sub-list the recording shows. It was
@@ -112,7 +112,7 @@ Every change in this line was designed from a per-row loss ledger of scored buil
 the same apps the paper reports, so those results are in-sample for this version. The changes read only the
 recordings, the clone, its task files and seed, and the build's own clock and spend; none copies, imports or reads the
 evaluation suite, its reference tasks, reference screens or identifier lists. The scored builds ran the frozen tree
-`plugin-v0513c28-frozen`, which matches this release in every skill, agent and hook (byte for byte, or by AST for
+`plugin-v0513c28-frozen`, which matches 0.52.0 in every skill, agent and hook (byte for byte, or by AST for
 Python files).
 
 ## 0.53.0 to 0.56.0
