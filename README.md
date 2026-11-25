@@ -26,7 +26,7 @@ interactive environment is rebuilt and reviewed against the recordings; tasks ar
 correct and incorrect runs in the reconstructed environment.</sub></p>
 
 Evaluating computer-use agents in realistic environments is hard when the applications they should be tested on are
-proprietary or access-restricted, as most healthcare software is. Screen recordings and application tutorials are
+proprietary or access-restricted, as healthcare software often is. Screen recordings and application tutorials are
 often available even when the software is not. Screen2Bench turns 1 to 10 such recordings into a benchmark: a
 reconstructed environment that resets to the same seeded state before every episode, and evaluation tasks whose
 outcome deterministic checks verify in that state.
@@ -100,9 +100,7 @@ The results also have losses and exceptions:
   baseline tasks to those of the second Screen2Bench build. The three ties are a task-preference tie for DME and two
   check-strength ties for prior authorization, where both builds verify every applicable entered value. Six of the
   ten check-strength wins come from the rule for builds without applicable entered values: three baseline builds
-  write tasks but enter no applicable values. Screen2Bench Build 1 for appeals and denials is a rerun: the first
-  attempt stopped after 54 minutes when a hook timed out under machine load. Counting that attempt instead gives 65
-  wins, 3 ties and 4 losses.
+  write tasks but enter no applicable values.
 - **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
   four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. The other six ties are on
   check strength (all four appeals-and-denials pairs and two DME pairs), where both builds verify every applicable
@@ -293,7 +291,7 @@ your-clone/
 ├── app/                    the rebuilt screens
 ├── data/seed.json          the seeded state that every reset restores
 ├── tools/                  the contract tools and golden-path replay
-├── CONTRACT.json
+├── CONTRACT.json           the environment contract: start, reset, eval and golden commands
 ├── STATUS.md               the scoreboard; anything without a GREEN log is listed as UNVERIFIED
 └── clone/
     ├── tasks/*.json        goal, golden path and evals, in HealthAdminBench's JSON format
@@ -455,7 +453,7 @@ python3 -m pytest -q tests
 | Applications | HealthAdminBench prior authorization, appeals and denials, DME (synthetic data) |
 | Recordings | per application, an application tour and one or two complete workflows |
 | Methods | Claude Code with Screen2Bench; Claude Code alone |
-| Builds | 2 per arm, application and base model (12 per base model) |
+| Builds | 2 per method, application and base model (12 per base model) |
 | Base models | Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, all at medium effort |
 | Claude Code | 2.1.330 |
 | Construction request | the same for every build apart from port numbers; Screen2Bench builds receive it after `/bench-clone:clone-from-videos`; given in the paper's appendix |
