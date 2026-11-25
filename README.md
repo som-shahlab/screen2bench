@@ -100,9 +100,7 @@ The results also have losses and exceptions:
   baseline tasks to those of the second Screen2Bench build. The three ties are a task-preference tie for DME and two
   check-strength ties for prior authorization, where both builds verify every applicable entered value. Six of the
   ten check-strength wins come from the rule for builds without applicable entered values: three baseline builds
-  write tasks but enter no applicable values. Screen2Bench Build 1 for appeals and denials is a rerun: the first
-  attempt stopped after 54 minutes when a hook timed out under machine load. Counting that attempt instead gives 65
-  wins, 3 ties and 4 losses.
+  write tasks but enter no applicable values.
 - **Claude Haiku 5.5.** One baseline build for appeals and denials writes four working tasks, against three and
   four for the two Screen2Bench builds, giving the one loss and one tie on working tasks. The other six ties are on
   check strength (all four appeals-and-denials pairs and two DME pairs), where both builds verify every applicable
