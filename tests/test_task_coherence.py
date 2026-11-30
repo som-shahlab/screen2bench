@@ -153,7 +153,7 @@ def test_no_text_tells_the_lead_to_move_a_task_whose_golden_replays():
 
 # ------------------------------------------------------------------ 0.52: the plain-words parts are required
 def _ct():
-    sys.path.insert(0, str(PLUGIN / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(PLUGIN / "skills" / "validate-benchmark" / "scripts"))
     import check_tasks
     return check_tasks
 
@@ -190,7 +190,7 @@ def test_a_complete_task_has_no_schema_red():
 def test_task_lint_runs_in_the_ship_and_full_checks_and_its_reds_hold_the_bar():
     """task_lint carries the answer-in-goal, options, walk-through, unchecked-removal, look-share and copy rules: the
     full check (the DONE bar) must run it, not only --ship."""
-    src = (PLUGIN / "skills" / "verify-benchmark" / "scripts" / "check_tasks.py").read_text()
+    src = (PLUGIN / "skills" / "validate-benchmark" / "scripts" / "check_tasks.py").read_text()
     i = src.index("live = {t['id'] for t in fit}")
     assert src.index("if a.ship:", i) > src.index("lint_findings(root", i), "lint must run before the mode split"
     ct = _ct()
@@ -198,7 +198,7 @@ def test_task_lint_runs_in_the_ship_and_full_checks_and_its_reds_hold_the_bar():
 
 
 def test_wrong_runs_left_unrun_by_the_budget_hold_the_task():
-    src = (PLUGIN / "skills" / "verify-benchmark" / "scripts" / "walk_golden.py").read_text()
+    src = (PLUGIN / "skills" / "validate-benchmark" / "scripts" / "walk_golden.py").read_text()
     assert "_row('V16', 'RED', tid, f'{n[\"skip\"]} variant(s) not run within" in src
     ct = _ct()
     assert ct.red_class("V16", "3 variant(s) not run within the 180 s budget, so the task is unproven") == ct.BAR

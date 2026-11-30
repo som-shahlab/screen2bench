@@ -14,7 +14,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parent / "bench-clone"
-VB = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+VB = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 sys.path.insert(0, str(VB))
 sys.path.insert(0, str(PLUGIN / "skills" / "clone-from-videos" / "scripts"))
 import walk_golden as wg  # noqa: E402

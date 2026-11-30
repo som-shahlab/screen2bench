@@ -149,7 +149,7 @@ def bump(root: Path, key: str) -> int:
     return update(root, key, lambda v: (v if isinstance(v, int) else 0) + 1)
 
 
-REVIEW_AGENTS = ("critic", "verifier", "task-critic")
+REVIEW_AGENTS = ("critic", "validator", "task-critic")
 
 
 def note_agent(root: Path, kind: str) -> None:
@@ -456,7 +456,7 @@ def finish_due(root: Path, transcript: str = "") -> tuple[float, float] | None:
 
 
 _PLUGIN = Path(__file__).resolve().parents[1]
-_V = _PLUGIN / "skills" / "verify-benchmark" / "scripts"
+_V = _PLUGIN / "skills" / "validate-benchmark" / "scripts"
 _S = _PLUGIN / "skills" / "clone-from-videos" / "scripts"
 
 

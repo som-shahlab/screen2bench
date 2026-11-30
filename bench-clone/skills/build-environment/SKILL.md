@@ -5,7 +5,7 @@ description: Build the cloned app for a bench-clone project - environment contra
 
 # Build the environment
 
-Scripts: `${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts/` (below: `$V`). References: `${CLAUDE_SKILL_DIR}/references/`. Agents can't expand these variables: put the absolute paths in their prompts.
+Scripts: `${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts/` (below: `$V`). References: `${CLAUDE_SKILL_DIR}/references/`. Agents can't expand these variables: put the absolute paths in their prompts.
 
 **Healthcare software** (clinical or administrative): read `references/healthcare.md` before the first screen. Every recorded value is copied as the frame shows it (documents rebuilt from their recorded text, never cropped from frames).
 
@@ -40,7 +40,7 @@ A builder is done when `check_env.py --route <route>` and `sweep_controls.py --r
 
 ## Tasks
 
-`references/tasks.md` has the format and the port and create rules. In create mode, tasks follow the write-tasks skill: the lead plans them in `clone/private/task_plan.md` and one bench-clone:task-builder writes each; a screen builder or verifier never writes a task. When a user is present, show them the task list (id, tier, goal, number of evals) while screens are built; in a solo build nobody answers, so never ask. A task that needs a screen no recording shows is not written.
+`references/tasks.md` has the format and the port and create rules. In create mode, tasks follow the write-tasks skill: the lead plans them in `clone/private/task_plan.md` and one bench-clone:task-builder writes each; a screen builder or validator never writes a task. When a user is present, show them the task list (id, tier, goal, number of evals) while screens are built; in a solo build nobody answers, so never ask. A task that needs a screen no recording shows is not written.
 
 ## When a check is RED
 

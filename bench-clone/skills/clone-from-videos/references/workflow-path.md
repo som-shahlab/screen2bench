@@ -29,12 +29,12 @@ Run from the project root, arguments appended: `start <port>`, `reset <base_url>
 
 ## When workflows are unavailable
 
-(Pro without Dynamic workflows in `/config`, or an organization that disabled them.) Same units, run by you: `python3 $N/next.py <project>` prints the step, the ready units and what blocks the rest (≤15 lines). Start each ready unit as a background `bench-clone:builder` agent (verifier for `verify-*` units) with no `isolation`, using the brief from `workflows/build.js` for that unit kind (one port per agent from 3101 up, its owned files, its one reference, the commit command). Up to the concurrency cap at once. On each completion notification, run next.py again and start what became ready. Never wait for a whole wave.
+(Pro without Dynamic workflows in `/config`, or an organization that disabled them.) Same units, run by you: `python3 $N/next.py <project>` prints the step, the ready units and what blocks the rest (≤15 lines). Start each ready unit as a background `bench-clone:builder` agent (validator for `verify-*` units) with no `isolation`, using the brief from `workflows/build.js` for that unit kind (one port per agent from 3101 up, its owned files, its one reference, the commit command). Up to the concurrency cap at once. On each completion notification, run next.py again and start what became ready. Never wait for a whole wave.
 
 ## Delegation rules (both paths)
 
 - One unit = one agent, its own files and its own port. Units share the checkout: no worktrees, no branches, no merges.
-- The agent that built something never verifies it: evals and audits are `bench-clone:verifier` units.
+- The agent that built something never verifies it: evals and audits are `bench-clone:validator` units.
 - Each brief names the project dir, the unit id, the files it owns, what to read, its one reference, its port, the check, and the commit command `bash <commit_units.sh> <unit-id> <owned paths...>`.
 - Unit reports go to `clone/notes/reports/<unit>.md` (git-ignored); agents return only small schema JSON.
 

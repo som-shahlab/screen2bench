@@ -320,11 +320,11 @@ def tool_refusal(tool: str, ti: dict, cwd: str, root: Path, transcript: str = ""
         return why
     if target and brief_types(root) and not subagent:  # builders write the screens
         p = resolve(target, cwd)
-        # the DONE gap clears when the verifier's report exists; the lead writing it itself is no check
+        # the DONE gap clears when the validator's report exists; the lead writing it itself is no check
         if (p.parent == Path(root).resolve() / "clone" / "notes" / "reports" and p.name.startswith("verify-")
-                and not p.exists() and opening._solo(root)):  # creating it; the lead may edit the verifier's report
-            return (f"writes {p.name}, the verifier agent's report: the tasks count as checked only when the verifier "
-                    f"writes it. Run `python3 {opening.FANOUT_SCRIPT} <project> --tasks` and spawn the verifier it "
+                and not p.exists() and opening._solo(root)):  # creating it; the lead may edit the validator's report
+            return (f"writes {p.name}, the validator agent's report: the tasks count as checked only when the validator "
+                    f"writes it. Run `python3 {opening.FANOUT_SCRIPT} <project> --tasks` and spawn the validator it "
                     "prints in the background; keep working while it runs.")
         # screen code written into a shared file (app/app.js, index.html) is a screen write
         return opening.fanout_refusal(root, as_screen_write(root, p, body, ti))

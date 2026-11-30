@@ -1,12 +1,12 @@
 export const meta = {
   name: 'build',
-  description: 'bench-clone build: shell + one inventory per video, a catalog, then screen units and one golden -> verifier pipeline per task, all in one shared checkout',
+  description: 'bench-clone build: shell + one inventory per video, a catalog, then screen units and one golden -> validator pipeline per task, all in one shared checkout',
   whenToUse: 'clone-from-videos step 3, after intake and prep. Pass the JSON that next.py --workflow-args prints as args.',
   phases: [
     { title: 'Inventory', detail: 'shell+state unit, one inventory unit per video' },
     { title: 'Catalog', detail: 'catalog unit (screens.md, task plan, nav, routes), then the seed unit' },
     { title: 'Screens', detail: 'one unit per screen group, self-checked, at most 2 fix rounds' },
-    { title: 'Tasks', detail: 'per task: golden unit, then a verifier unit writes the task file and evals' },
+    { title: 'Tasks', detail: 'per task: golden unit, then a validator unit writes the task file and evals' },
     { title: 'Ledger', detail: 'one unit merges disabled/empty/unrecorded fragments' },
   ],
 }
@@ -33,8 +33,8 @@ const P = A.project.replace(/\/+$/, '')
 const ROOT = (A.plugin || '').replace(/\/+$/, '')
 const S0 = A.scripts || {}
 const S = {
-  verify: S0.verify || `${ROOT}/skills/verify-benchmark/scripts`,
-  commit_units: S0.commit_units || `${ROOT}/skills/verify-benchmark/scripts/commit_units.sh`,
+  verify: S0.verify || `${ROOT}/skills/validate-benchmark/scripts`,
+  commit_units: S0.commit_units || `${ROOT}/skills/validate-benchmark/scripts/commit_units.sh`,
   template: S0.template || `${ROOT}/skills/build-environment/assets/app-template`,
   refs: S0.refs || `${ROOT}/skills/build-environment/references`,
 }
@@ -170,9 +170,9 @@ async function unit(id, opts, prompt) {
   return out
 }
 // construction units at medium effort: at high, single thinking bursts (42-68k tokens) stay in the unit's context and
-// push every later request past the 100k price tier; the verifier (evals, wrong answers) keeps the session effort
+// push every later request past the 100k price tier; the validator (evals, wrong answers) keeps the session effort
 const B = { agentType: 'bench-clone:builder', effort: 'medium' }
-const V = { agentType: 'bench-clone:verifier' }
+const V = { agentType: 'bench-clone:validator' }
 
 // ---- wave 1: shell+state and one inventory per video, all at once ------------------------------------------------
 phase('Inventory')
@@ -258,7 +258,7 @@ const groupPs = cat.groups.map(g => {
 })
 const waitScreens = list => Promise.all((list || []).map(s => screenDone.get(slug(s))).filter(Boolean))
 
-// ---- tasks: one golden unit per task, then one verifier per task; no wave barrier --------------------------------
+// ---- tasks: one golden unit per task, then one validator per task; no wave barrier --------------------------------
 phase('Tasks')
 const taskPs = cat.tasks.slice(0, N_TASKS).map(t => {
   const tid = slug(t.id)
@@ -274,7 +274,7 @@ const taskPs = cat.tasks.slice(0, N_TASKS).map(t => {
     check: `python3 -c json.load on ${goldenFile}; gestures (fill = 2, else 1) <= 80% of max_steps.`,
   })
   const vBrief = (round, g) => brief({
-    id: round ? `verify-${tid}-r${round}` : `verify-${tid}`, kind: 'verifier (evals + wrong answers)', port: portOf(`verify-${tid}`),
+    id: round ? `verify-${tid}-r${round}` : `verify-${tid}`, kind: 'validator (evals + wrong answers)', port: portOf(`verify-${tid}`),
     owns: [`clone/tasks/${tid}.json`],
     reads: [`clone/tasks.plan.json (task ${t.id} only)`, goldenFile, `GET http://127.0.0.1:<port>/__bench/state after a seeded reset`],
     ref: `${S.refs}/tasks.md (Create mode)`,

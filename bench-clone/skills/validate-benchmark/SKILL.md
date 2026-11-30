@@ -1,9 +1,9 @@
 ---
-name: verify-benchmark
+name: validate-benchmark
 description: Prove a bench-clone environment is benchmarkable - run the deterministic checks (determinism, golden paths, every control in every state, what ships), then run and audit agent episodes. Use before claiming a clone works, is done, or before reporting any score.
 ---
 
-# Verify the benchmark
+# Validate the benchmark
 
 Scripts find bugs; episodes measure models; audits decide whether a score is real. Don't swap these roles.
 

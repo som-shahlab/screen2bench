@@ -11,7 +11,7 @@ Why it works:
 - Full-size pairs show what thumbnails blur: tab rows, toolbars, column headers and row density.
 - Read-only critics cannot collide: each writes its own list and never edits the app.
 
-`$N` = `${CLAUDE_PLUGIN_ROOT}/skills/clone-from-videos/scripts`, `$V` = `${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts`.
+`$N` = `${CLAUDE_PLUGIN_ROOT}/skills/clone-from-videos/scripts`, `$V` = `${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts`.
 
 ## 1. Pairs
 `python3 $N/review_pairs.py <project>`. For each screen type it pairs the clone's render of the type's screens.md

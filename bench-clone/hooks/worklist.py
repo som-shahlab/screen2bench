@@ -14,7 +14,7 @@ reminder, by PreCompact and by `stage.py`. It drives the guides (guides.py) and 
       on a built template, SEED_REASON) does not close it, and such a workflow type is listed here, not under 2a;
   4   the hard gates: the server starts and resets, no local-only file, pasted frame or secret ships (ship);
   5   the fresh-context reviews, each by its own agent: critics compare every screen group with its recording (the
-      fidelity review, due once every type has code), the verifier walks the golden paths and attacks the evals (once
+      fidelity review, due once every type has code), the validator walks the golden paths and attacks the evals (once
       tasks exist), the task critic reads every task. A long build's lead loses frames and
       rules to compaction; agents with fresh context find what it no longer sees.
 Advisory line (never an item): the latest check_ui_text count of on-screen text no recording frame shows. Why the order: tasks need only the workflow path, so they come right after it and the request's task checker runs
@@ -319,7 +319,7 @@ def checker_info(root: Path) -> str:
     return "; ".join(x for x in (full, single_runs(root)) if x)
 
 
-VERIFY = HERE.parents[0] / "skills" / "verify-benchmark" / "scripts"
+VERIFY = HERE.parents[0] / "skills" / "validate-benchmark" / "scripts"
 SHIP_MARK = "ship check (--ship):"   # the start of check_tasks.SHIP_MARK (tests pin it), logged on its second line
 
 
@@ -494,7 +494,7 @@ TASK_LINT_LOG = Path("clone") / "evidence" / "task_lint" / "task_lint.txt"
 def task_lint_info(root: Path) -> str | None:
     """None when the newest task_lint log says GREEN and is newer than every task file; else what to do."""
     log = root / TASK_LINT_LOG
-    cmd = f"`python3 {HERE.parent / 'skills' / 'verify-benchmark' / 'scripts' / 'task_lint.py'} .`"
+    cmd = f"`python3 {HERE.parent / 'skills' / 'validate-benchmark' / 'scripts' / 'task_lint.py'} .`"
     tasks = list((root / "clone" / "tasks").glob("*.json"))
     if not log.is_file() or any(t.stat().st_mtime > log.stat().st_mtime for t in tasks):
         return f"task_lint not run on the current tasks: {cmd} (write-tasks skill)"
@@ -533,7 +533,7 @@ def reviews(root: Path, has_tasks: bool) -> dict:
     ran = holds.agents_run(root)
     if not opening._solo(root):   # an interactive build: the user says which reviews to run
         return {"n": "5", "title": "fresh-context reviews (agents)", "done": True,
-                "detail": "interactive build: critics, verifier and task critic when the user asks"}
+                "detail": "interactive build: critics, validator and task critic when the user asks"}
     cfv = HERE.parent / "skills" / "clone-from-videos"
     if opening.review_done(root) or opening._open(root, "review"):
         crit = f"critics (bench-clone:critic): {ran.get('critic', 0)} run, fidelity review closed"
@@ -546,9 +546,9 @@ def reviews(root: Path, has_tasks: bool) -> dict:
         crit_ok = False
     else:
         crit, crit_ok = "critics (bench-clone:critic): after every type has code", False
-    v, tc = ran.get("verifier", 0), ran.get("task-critic", 0)
-    ver_ok = v > 0 or tc > 0 or not has_tasks  # the task critic plus check_tasks cover the verifier's task walk
-    ver = (f"verifier (bench-clone:verifier): {v} run" + ("" if v or not has_tasks else
+    v, tc = ran.get("validator", 0), ran.get("task-critic", 0)
+    ver_ok = v > 0 or tc > 0 or not has_tasks  # the task critic plus check_tasks cover the validator's task walk
+    ver = (f"validator (bench-clone:validator): {v} run" + ("" if v or not has_tasks else
            "; not needed once the task critic has run (it opens each task's record; check_tasks replays the goldens)"))
     built = tasks_built(root) if has_tasks else False
     unread = unreviewed_tasks(root) if tc and built else []

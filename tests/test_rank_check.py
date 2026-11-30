@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-S = Path(__file__).resolve().parent.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"
+S = Path(__file__).resolve().parent.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"
 sys.path.insert(0, str(S))
 import rank_check as R  # noqa: E402
 

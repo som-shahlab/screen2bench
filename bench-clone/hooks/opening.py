@@ -248,7 +248,7 @@ def fanout_done(root: Path, workflow_only: bool = False) -> bool:
 def live_claims(root: Path) -> dict:
     """{unit: [paths]} of builder units still running (commit_units.sh claims); {} past the finish clock (the
     close-out owns every file) and on any error."""
-    sys.path.insert(0, str(HERE.parent / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(HERE.parent / "skills" / "validate-benchmark" / "scripts"))
     try:
         if holds.past_finish(root) or "finish_at" in holds._state(root):
             return {}
@@ -257,7 +257,7 @@ def live_claims(root: Path) -> dict:
                                 capture_output=True, text=True, timeout=10).stdout.strip()
         if not common:
             return {}
-        sys.path.insert(0, str(HERE.parent / "skills" / "verify-benchmark" / "scripts"))
+        sys.path.insert(0, str(HERE.parent / "skills" / "validate-benchmark" / "scripts"))
         import unit_claims
         return unit_claims.live(str(Path(common) / "bench-units" / "claims"), CLAIMS_TTL)
     except Exception:  # noqa: BLE001

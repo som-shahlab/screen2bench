@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'verify-benchmark' / 'scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'validate-benchmark' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import walk_golden as wg  # noqa: E402
 

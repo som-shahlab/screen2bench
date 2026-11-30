@@ -211,7 +211,7 @@ def value_kind(raw: str, is_value: bool) -> str:
     """What kind of value a line holds, then the value as recorded (cut at VALUE_MAX characters, then '…'): a date,
     an ID, a code, a name, a number, free text, or (interface words only, short) the option chosen. is_value: the
     line holds a record value (Values)."""
-    import words as co  # noqa: PLC0415 (prep put verify-benchmark on the path)
+    import words as co  # noqa: PLC0415 (prep put validate-benchmark on the path)
     kinds = {k for k, _, _, _ in co.spans(raw)}
     s = raw.strip()
     s = s if len(s) <= VALUE_MAX else s[:VALUE_MAX] + "…"

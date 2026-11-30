@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "bench-clone"
-sys.path.insert(0, str(ROOT / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "validate-benchmark" / "scripts"))
 sys.path.insert(0, str(ROOT / "hooks"))
 import bench_common  # noqa: E402
 import build_hold  # noqa: E402

@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
-SCRIPTS = BC / "skills" / "verify-benchmark" / "scripts"
+SCRIPTS = BC / "skills" / "validate-benchmark" / "scripts"
 CFV = BC / "skills" / "clone-from-videos" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(CFV))

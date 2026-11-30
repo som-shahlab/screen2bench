@@ -280,7 +280,7 @@ def reach_limit(root: Path) -> str:
 
 
 FINISH_LEAD_MIN = 15.0   # the final reach walk and the per-task rechecks start this long before the finish
-VERIFY_FRAC = 0.55       # tasks exist and no verifier started by this share of the time cap -> it tops the tasks
+VERIFY_FRAC = 0.55       # tasks exist and no validator started by this share of the time cap -> it tops the tasks
 FIX_FIRST = re.compile(r"(?m)^(?:RED\s+)?Fix first:\s*(.*\S)")   # reach.py's last line
 FIX_FIRST_WALKS = 3   # the walk that named it plus 2 that did not clear it, then it is demoted
 SID = re.compile(r"\bs\d{3}\b")
@@ -670,8 +670,8 @@ def frame_gaps(root: Path) -> list[str]:
 
 
 def task_state(root: Path, n_tasks: int) -> dict:
-    """A RED or stale task check must reach Next, and the verifier must be asked for before the DONE refusal: {"task_info": the DONE hold's task-check item ('' when GREEN on
-    HEAD), "verify_due": tasks exist, solo build, no verifier report and no verifier brief yet}."""
+    """A RED or stale task check must reach Next, and the validator must be asked for before the DONE refusal: {"task_info": the DONE hold's task-check item ('' when GREEN on
+    HEAD), "verify_due": tasks exist, solo build, no validator report and no validator brief yet}."""
     out = {"task_info": "", "verify_due": False, "last_red": False, "last_red_n": 0, "verify_brief": False}
     if not n_tasks:
         return out
@@ -687,7 +687,7 @@ def task_state(root: Path, n_tasks: int) -> dict:
         out["last_red"], out["last_red_n"] = bool(m), int(m.group(1)) if m else 0
     except (OSError, NameError):
         pass
-    try:  # due until the verifier's REPORT exists (a brief with no agent spawned is not a check)
+    try:  # due until the validator's REPORT exists (a brief with no agent spawned is not a check)
         solo = json.loads((root / "clone" / "config.json").read_text()).get("build_mode") == "solo"
         out["verify_due"] = bool(solo and not (root / "clone" / "notes" / "reports" / "verify-tasks.md").is_file())
         out["verify_brief"] = (root / "clone" / "private" / "fanout" / "verify-tasks.md").is_file()
@@ -697,7 +697,7 @@ def task_state(root: Path, n_tasks: int) -> dict:
 
 
 def verify_started(root: Path) -> bool:
-    """The task verifier started: its report exists, or a verifier agent (agent_type naming verifier; holds.json
+    """The task validator started: its report exists, or a validator agent (agent_type naming validator; holds.json
     verifier_seen, post_tool) made a tool call after fanout.py --tasks wrote its brief. A builder's or critic's call
     does not count."""
     try:
@@ -1098,7 +1098,7 @@ def _ranked(d: dict) -> list[tuple]:
         how = ("unless it is already running, spawn the ONE background agent clone/private/fanout/verify-tasks.md "
                "briefs (its brief is written; no report yet)" if d.get("verify_brief") else
                f"python3 {HERE / 'fanout.py'} {d.get('root', '.')} --tasks, then spawn the ONE background agent it prints")
-        vitem = ("verify", True, "verify", 0.0, f"Next: the task verifier: {how}, and keep building; fix what its "
+        vitem = ("verify", True, "verify", 0.0, f"Next: the task validator: {how}, and keep building; fix what its "
                  "report names. Goal: every task checked by fresh eyes before DONE (DONE waits for its report). "
                  "Why: DONE waits for it, so a late start costs minutes at the end."
                  + (f" It has not started by {VERIFY_FRAC:.0%} of the time cap: start it now, before any other task "

@@ -13,7 +13,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 PREP = HERE.parent / "bench-clone" / "skills" / "trace-recordings" / "scripts" / "prep.py"
-sys.path.insert(0, str(PREP.parents[2] / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(PREP.parents[2] / "validate-benchmark" / "scripts"))
 
 NAME, MRN = "QUILLBROOK, REBECCA", "48213307"
 pytestmark = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("tesseract")),
@@ -161,7 +161,7 @@ def test_draft_lists_payers_and_providers_from_table_columns_and_labels_not_the_
     import importlib.util
     spec = importlib.util.spec_from_file_location("prep_c", PREP)
     prep = importlib.util.module_from_spec(spec)
-    sys.path[:0] = [str(PREP.parent), str(PREP.parents[2] / "verify-benchmark" / "scripts")]
+    sys.path[:0] = [str(PREP.parent), str(PREP.parents[2] / "validate-benchmark" / "scripts")]
     spec.loader.exec_module(prep)
     words = {"f1": [["Patient", 10, 100, 70, 116], ["Payer", 300, 100, 345, 116], ["Status", 520, 100, 570, 116],
                     ["Quorvex Health Partners", 300, 130, 470, 146], ["Pending", 520, 130, 580, 146],
@@ -202,7 +202,7 @@ def _prep_module(name: str):
     import importlib.util
     spec = importlib.util.spec_from_file_location(name, PREP)
     prep = importlib.util.module_from_spec(spec)
-    sys.path[:0] = [str(PREP.parent), str(PREP.parents[2] / "verify-benchmark" / "scripts")]
+    sys.path[:0] = [str(PREP.parent), str(PREP.parents[2] / "validate-benchmark" / "scripts")]
     spec.loader.exec_module(prep)
     return prep
 

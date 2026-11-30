@@ -332,13 +332,13 @@ def test_replay_13_fast_checks_of_an_archived_build(tmp_path):
         kinds.append(full)
         nxt = next(ln for ln in blk.splitlines() if ln.startswith(("Next:", "bench-clone: Next unchanged")))
         items.append(nxt.split("Next: " if full else "unchanged: ", 1)[1].split(" ")[0])
-        tops.append("Next task item: the task verifier" in blk)
+        tops.append("Next task item: the task validator" in blk)
     assert kinds[0] and sum(kinds) < len(kinds)
     for i in range(1, len(runs)):   # one line only while the item stays; full when it changed
         if not kinds[i]:
             assert items[i] == items[i - 1]
     assert sum(1 for x in items if x.startswith("s")) >= 10   # content: the not-visible screens lead, not the task eval
-    # with no verifier started, from 55% of its 100-minute cap the block names it as the top task item
+    # with no validator started, from 55% of its 100-minute cap the block names it as the top task item
     assert [m["min"] >= 55 for m, full, top in zip(runs, kinds, tops) if top] and \
         all(r["min"] >= 55 for r, top in zip(runs, tops) if top)
 
@@ -495,7 +495,7 @@ def test_p2_2_only_a_verifier_agent_sets_verifier_seen(tmp_path):
     r = tmp_path / "ws"
     (r / "clone" / "evidence").mkdir(parents=True)
     (r / "clone" / "config.json").write_text(json.dumps({"build_mode": "solo"}))
-    for kind, seen in (("bench-clone:builder", False), ("bench-clone:verifier", True)):
+    for kind, seen in (("bench-clone:builder", False), ("bench-clone:validator", True)):
         ev = {"tool_name": "Read", "hook_event_name": "PostToolUse", "cwd": str(r), "agent_id": "a1",
               "agent_type": kind, "tool_input": {"file_path": str(r / "x")}}
         subprocess.run([sys.executable, str(HOOK)], input=json.dumps(ev), text=True, capture_output=True, cwd=r,

@@ -258,7 +258,7 @@ def test_the_recorded_image_copy_refusal_stays(look_root):
 
 
 def test_fire_the_reminder_offers_done_only_once_items_3_4_and_5_are_done(proj, monkeypatch):
-    """c19's offer waited on items 3, 4 and 5 (item 5: critics, verifier, task critic; c22 drops only its privacy
+    """c19's offer waited on items 3, 4 and 5 (item 5: critics, validator, task critic; c22 drops only its privacy
     reviewer), so item 5 open still holds the offer back."""
     import worklist
     its = [{"n": n, "title": n, "done": n in ("1", "2a", "2b", "3", "4"), "detail": ""} for n in

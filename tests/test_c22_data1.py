@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 SKILLS = HERE.parent / "bench-clone" / "skills"
 CV = SKILLS / "clone-from-videos" / "scripts"
 TR = SKILLS / "trace-recordings" / "scripts"
-sys.path[:0] = [str(CV), str(TR), str(SKILLS / "verify-benchmark" / "scripts")]
+sys.path[:0] = [str(CV), str(TR), str(SKILLS / "validate-benchmark" / "scripts")]
 
 NAMES = "names in person context"
 

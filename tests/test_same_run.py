@@ -9,7 +9,7 @@ import pytest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "bench-clone" / "skills"
 sys.path.insert(0, str(PLUGIN / "clone-from-videos" / "scripts"))
-sys.path.insert(0, str(PLUGIN / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(PLUGIN / "validate-benchmark" / "scripts"))
 import reach  # noqa: E402
 import same_run  # noqa: E402
 

@@ -5,7 +5,7 @@
 A multi-agent orchestrator, packaged as the Claude Code plugin `bench-clone`, that reconstructs interactive
 environments and generates verifiable evaluation tasks from screen recordings.
 
-[![version](https://img.shields.io/badge/version-0.59.1-1f6feb?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.59.2-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
 [![license](https://img.shields.io/badge/license-all%20rights%20reserved-555555?style=flat-square)](LICENSE)
@@ -19,7 +19,7 @@ environments and generates verifiable evaluation tasks from screen recordings.
 <br>
 
 <p align="center">
-  <img src="docs/images/pipeline.png" alt="Screen2Bench in three stages: recording processing, environment reconstruction with a builder and a screen critic, and task generation with a task builder, a task critic and a verifier that replays correct and wrong runs" width="100%">
+  <img src="docs/images/pipeline.png" alt="Screen2Bench in three stages: recording processing, environment reconstruction with a builder and a screen critic, and task generation with a task builder, a task critic and a validator that replays correct and wrong runs" width="100%">
 </p>
 <p align="center"><sub>Screen recordings are processed into frames grouped by screen type and a text brief per screen; an
 interactive environment is rebuilt and reviewed against the recordings; tasks are generated and verified by replaying
@@ -277,7 +277,7 @@ which the session leads the agent team directly. A larger clone runs through the
 If the session is resumed or compacted, the hooks re-show the playbook and the build's state, so it continues where it
 stopped.
 
-To run and audit agent episodes on the finished clone, use `/bench-clone:verify-benchmark`.
+To run and audit agent episodes on the finished clone, use `/bench-clone:validate-benchmark`.
 
 To check the install, open a new session: `/bench-clone:clone-from-videos` should resolve, and
 `bench-clone:builder` should be listed among the agent types. While the repository is private, `marketplace add`
@@ -312,7 +312,7 @@ checks it:
 |---|---|---|---|
 | Environment reconstruction | `builder` agents, one unit each | `critic` agents, read-only | `check_env.py`, `sweep_controls.py`, `check_ui_text.py`; `fidelity.py` (advisory) |
 | Task generation | one `task-builder` per recorded workflow | a `task-critic` that did not write the set | `check_tasks.py`, `task_lint.py`, `walk_golden.py` |
-| Done | the orchestrating session | a `verifier` that did not build the work | `done_check.py`, `validation_report.py` |
+| Done | the orchestrating session | a `validator` that did not build the work | `done_check.py`, `validation_report.py` |
 | Episodes | `run_episode.py` | an `auditor` per episode | step-level evidence: screenshot, the model's own words, click replay |
 
 A clone is called verified only with a GREEN script log on the current commit. Everything else is listed under
@@ -360,7 +360,7 @@ check, and each tested incorrect outcome fails at least one.</sub></p>
 ## Inside the plugin
 
 <p align="center">
-  <img src="docs/images/architecture.png" alt="Screen2Bench architecture: the orchestrator session with the entry command and four stage skills, the recording, environment, task and verification stages with their agents and checks, and the hooks that gate the stages" width="100%">
+  <img src="docs/images/architecture.png" alt="Screen2Bench architecture: the orchestrator session with the entry command and four stage skills, the recording, environment, task and validation stages with their agents and checks, and the hooks that gate the stages" width="100%">
 </p>
 <p align="center"><sub>The orchestrator delegates each stage to agents and scripts. Every builder is paired with an
 independent critic, and hooks gate the stages.</sub></p>
@@ -373,7 +373,7 @@ independent critic, and hooks gate the stages.</sub></p>
 | `trace-recordings` | Frames and contact sheets from the videos; the action trace that drives the build |
 | `build-environment` | The environment contract, seeded state and shared shell first, then screens in parallel; a starter app template |
 | `write-tasks` | The task set: plans it from what the recordings show, sends one `task-builder` per recorded workflow and one `task-critic` over the set, and runs the task checks |
-| `verify-benchmark` | The check scripts, the episode runner and the audit protocol |
+| `validate-benchmark` | The check scripts, the episode runner and the audit protocol |
 
 ### Agents
 
@@ -383,7 +383,7 @@ independent critic, and hooks gate the stages.</sub></p>
 | `critic` | Compares one group of rebuilt screens with their recordings and writes the list of differences; never edits the app |
 | `task-builder` | Writes the tasks for one recorded workflow (goal, golden path, evals) and runs the task checks on them |
 | `task-critic` | Reviews a task set it did not write, in the running clone, looking for wrong runs that pass and goals that give the answer away; never edits the tasks |
-| `verifier` | Runs the check scripts on work it did not build and tries to disprove its claims |
+| `validator` | Runs the check scripts on work it did not build and tries to disprove its claims |
 | `auditor` | Labels why one agent episode scored what it did, with step-level evidence |
 
 Clones too large for one context run through two Claude Code workflows, `build`
@@ -501,10 +501,12 @@ the builds themselves and the per-pair results are not part of this release.
 
 ## Versions and provenance
 
-- **Paper version.** The paper's builds ran a frozen development tree. 0.59.1 matches it file for file: every
+- **Paper version.** The paper's builds ran a frozen development tree. 0.59.1 (tag `v0.59.1`) matches it file for file: every
   non-Python file is byte-identical apart from `bench-clone/README.md` and two URL fields of `plugin.json`, and every
   Python file is the same code apart from comments, docstrings and the `pass` lines that stand in for some docstrings
   (checked by comparing syntax trees; the frozen tree is not part of this repository).
+- **0.59.2.** Renames the `verify-benchmark` skill to `validate-benchmark` and the `verifier` agent to `validator`,
+  the names the paper uses, and no check or threshold changes; the scored builds ran the old names.
 - **0.59.0 and 0.59.1.** 0.59.0 removes the personal-data hiding (the replacement data, the personal-data scans and
   holds, and the `phi-reviewer` agent), so recorded values ship verbatim. 0.59.1 fixes three checks that reported
   working screens as missing. 0.57 and 0.58 were development versions and were never released.

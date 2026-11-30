@@ -1,7 +1,8 @@
 # Provenance of bench-clone's checks (0.51.3 onward)
 
 bench-clone was developed by building clones of real web apps and scoring each build with a separate, frozen
-evaluation suite (visual and text fidelity, reach, workflow replay, a task-set judge, a task validator and leak scans).
+evaluation suite (visual and text fidelity, reach, workflow replay, a task-set judge, a task validator (not the plugin's `validator`
+agent) and leak scans).
 One app (a prior-authorization portal from HealthAdminBench) was the development app from v0.38 on, and about twenty
 versions were tuned there against that suite's results. This file lists what that loop put into the plugin, what
 0.51.3 removed, and what it keeps, so results on the development app are read as in-sample.
@@ -129,8 +130,13 @@ CHANGELOG.md lists for it. Nothing in it was chosen from scored results. 0.59.1'
 apps, not from scores; each fix reads only the clone, its briefs and its seeded state.
 
 The scored builds of 0.59.1 (Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5, medium effort, on the same three apps) ran the
-frozen tree `plugin-c23-0591-frozen` (development commit 7e07adb). It matches this release's `bench-clone/` file for
+frozen tree `plugin-c23-0591-frozen` (development commit 7e07adb). It matches 0.59.1's `bench-clone/` file for
 file: the same 126 files; every Python file is equal by AST once comments, docstrings and the `pass` lines that stand in
 for some docstrings in the frozen copy are removed, and every other file (skills, agents, hooks.json) is byte for byte
 equal except `bench-clone/README.md` and the `homepage` and `repository` fields of `plugin.json`. These are the
 builds the paper reports, so its results are in-sample for this version too.
+
+## 0.59.2
+0.59.2 renames the `verify-benchmark` skill to `validate-benchmark` and the `verifier` agent to `validator`, the names
+the paper uses. Instructions change only in these two names, and no check or threshold changes; the frozen tree above
+matches 0.59.1, not 0.59.2.

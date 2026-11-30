@@ -294,7 +294,7 @@ def find_script(name: str, default: Path) -> str:
 
 def workflow_args(f: dict, cap: int, port_base: int, port_hi: int, cfg: dict) -> dict:
     sk = PLUGIN / "skills"
-    ver = sk / "verify-benchmark" / "scripts"
+    ver = sk / "validate-benchmark" / "scripts"
     return {
         "project": f["project"], "plugin": str(PLUGIN), "videos": f["videos"],
         "cap": cap, "port_base": port_base, "port_hi": port_hi, "n_tasks": int(cfg.get("n_tasks") or 15), "fix_rounds": 2,

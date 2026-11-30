@@ -437,7 +437,7 @@ def show(root: Path, n: int) -> str:
     title = STAGES[n - 1][1]
     note = moved or ""
     qc, me = HERE / "quick_check.py", HERE / "stage.py"
-    v = HERE.parents[1] / "verify-benchmark" / "scripts"
+    v = HERE.parents[1] / "validate-benchmark" / "scripts"
     body = (text(n).replace("$N/", f"{HERE}/").replace("$V/", f"{v}/").replace("<project>", str(root))
             .replace("`references/", f"`{REFS}/").replace("formats.md:", f"{REFS}/formats.md:")
             .replace("<plugin>/", f"{HERE.parents[2]}/"))

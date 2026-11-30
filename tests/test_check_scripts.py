@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-S = HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"
+S = HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"
 ZOO = HERE / "fixtures" / "zoo"  # the defect zoo app
 DEV = HERE / "fixtures" / "zoo-clone"  # its clone config and tasks
 sys.path.insert(0, str(S))

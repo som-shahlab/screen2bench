@@ -12,7 +12,7 @@ import pytest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(PLUGIN / "hooks"))
-sys.path.insert(0, str(PLUGIN / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(PLUGIN / "skills" / "validate-benchmark" / "scripts"))
 import check_env  # noqa: E402
 import guard  # noqa: E402
 

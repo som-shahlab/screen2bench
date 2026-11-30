@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
-WALKER = (BC / "skills" / "verify-benchmark" / "scripts" / "walk_golden.py").read_text()
+WALKER = (BC / "skills" / "validate-benchmark" / "scripts" / "walk_golden.py").read_text()
 FORMATS = (BC / "skills" / "clone-from-videos" / "references" / "formats.md").read_text()
 TASKS = (BC / "skills" / "build-environment" / "references" / "tasks.md").read_text()
 

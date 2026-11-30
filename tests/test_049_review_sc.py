@@ -6,7 +6,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parent / "bench-clone" / "skills"
-sys.path[:0] = [str(PLUGIN / "clone-from-videos" / "scripts"), str(PLUGIN / "verify-benchmark" / "scripts")]
+sys.path[:0] = [str(PLUGIN / "clone-from-videos" / "scripts"), str(PLUGIN / "validate-benchmark" / "scripts")]
 
 
 @pytest.mark.parametrize("asked, landed, moved", [

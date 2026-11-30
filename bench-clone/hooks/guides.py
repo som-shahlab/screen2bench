@@ -168,8 +168,8 @@ TIMELINE = ("bench-clone look note (once, information only): {n} of {m} timeline
 
 _SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "clone-from-videos" / "scripts"
 VALIDATE = f"python3 {_SCRIPTS / 'validate.py'} ."  # = stage.VALIDATE_CMD (tests pin the equality)
-TASKS = TASKS.replace("{plugin}", str(_SCRIPTS.parents[2])).replace("{check}", str(_SCRIPTS.parents[1] / "verify-benchmark" / "scripts" / "check_tasks.py")).replace(
-    "{validate}", VALIDATE).replace("{fanout}", str(_SCRIPTS / "fanout.py")).replace("{lint}", str(_SCRIPTS.parents[1] / "verify-benchmark" / "scripts" / "task_lint.py"))
+TASKS = TASKS.replace("{plugin}", str(_SCRIPTS.parents[2])).replace("{check}", str(_SCRIPTS.parents[1] / "validate-benchmark" / "scripts" / "check_tasks.py")).replace(
+    "{validate}", VALIDATE).replace("{fanout}", str(_SCRIPTS / "fanout.py")).replace("{lint}", str(_SCRIPTS.parents[1] / "validate-benchmark" / "scripts" / "task_lint.py"))
 FIDELITY = FIDELITY.replace("{compare}", str(_SCRIPTS / "compare_sheet.py"))
 
 FINISH = (

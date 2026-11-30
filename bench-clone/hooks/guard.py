@@ -162,7 +162,7 @@ TAIL_FOLLOW = re.compile(r"(?:^|[;&|(\s])tail\s+(?:-\w*(?:\s+\d+)?\s+)*-\w*[fF]\
 LOOP_WAIT = re.compile(r"\b(until|while)\b[\s\S]*\bdo\b[\s\S]*\bsleep\b")
 SUBAGENT_GIT_WHY = ("runs git from a helper agent beyond the read-only subcommands (status, diff, log, show, rev-parse, "
                     "ls-files, grep, blame). Commit your owned files only with "
-                    "`bash <plugin>/skills/verify-benchmark/scripts/commit_units.sh <unit-id> <owned paths>`.")
+                    "`bash <plugin>/skills/validate-benchmark/scripts/commit_units.sh <unit-id> <owned paths>`.")
 
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(['\"]?)(\w+)\1")
 # A heredoc whose opening line names an interpreter runs its body (bash <<EOF, python3 - <<EOF, cat <<EOF | sh).

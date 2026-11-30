@@ -69,9 +69,9 @@ def _project(tmp_path: Path, screens_md: str = "s001 | / | worklist\ns002 | /den
 def _stub_gate(tmp_path: Path, sleep_s: float) -> tuple[Path, Path]:
     """ship_check.sh in a copy of its folder layout whose checks are stubs (each sleeps, then prints GREEN)."""
     base = tmp_path / "plug"
-    v = base / "skills" / "verify-benchmark" / "scripts"
+    v = base / "skills" / "validate-benchmark" / "scripts"
     v.mkdir(parents=True)
-    shutil.copy(PLUGIN / "skills" / "verify-benchmark" / "scripts" / "ship_check.sh", v / "ship_check.sh")
+    shutil.copy(PLUGIN / "skills" / "validate-benchmark" / "scripts" / "ship_check.sh", v / "ship_check.sh")
     (v / "ship_check.py").write_text(f"import time, sys\ntime.sleep({sleep_s})\nprint('RESULT: GREEN')\n")
     root = _project(tmp_path / "proj")
     return v / "ship_check.sh", root

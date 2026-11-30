@@ -7,7 +7,7 @@ Goal: decide **why** one episode got its score, with proof a stranger can check.
 - `clone/runs/<episode>/trajectory.json`: task, model, per-step action, the model's own words (`thought`, `raw`), errors, final state, per-eval results.
 - `clone/runs/<episode>/shots/NNN.png`: the screenshot the model saw before each step.
 - `clone/tasks/<task>.json`: goal and evals.
-- Replay: `python3 <scripts>/run_episode.py --replay clone/runs/<episode> --step N` (`<scripts>` is the verify-benchmark scripts folder given in your prompt) re-executes the recorded actions on a fresh reset and reports, for each click, what element was hit and whether the screen changed.
+- Replay: `python3 <scripts>/run_episode.py --replay clone/runs/<episode> --step N` (`<scripts>` is the validate-benchmark scripts folder given in your prompt) re-executes the recorded actions on a fresh reset and reports, for each click, what element was hit and whether the screen changed.
 
 ## Procedure
 

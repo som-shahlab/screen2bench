@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-V = Path(__file__).resolve().parents[1] / "bench-clone/skills/verify-benchmark/scripts"
+V = Path(__file__).resolve().parents[1] / "bench-clone/skills/validate-benchmark/scripts"
 sys.path.insert(0, str(V))
 import port_lease  # noqa: E402
 

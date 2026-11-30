@@ -17,7 +17,7 @@ from pathlib import Path
 import fonts  # tests/fonts.py: a TrueType font on macOS and Linux
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "verify-benchmark" / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "validate-benchmark" / "scripts"
 
 
 # ---------------------------------------------------------------- helpers

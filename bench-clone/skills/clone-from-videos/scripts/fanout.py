@@ -20,7 +20,7 @@ compare-and-fix loop that proves the work, and the claim and commit commands.
          distinct tasks the recordings support) and loops the task check on its own server
          until no RED, in parallel with the other units and the lead (a lead that writes and checks every task
          itself, one check at a time, spends most of its minutes blocked while the builders sit finished).
-  --tasks: one brief for a background `bench-clone:verifier` (modes run-checks + disprove) on every task: it walks
+  --tasks: one brief for a background `bench-clone:validator` (modes run-checks + disprove) on every task: it walks
          the golden paths, runs the task check and tries to pass each task's evals without doing the task.
   --repair: one unit per task whose newest covering task check is RED: `task-<file>` owns that task file; only when the
          failing step names a whole label recorded on that very screen and the app's code lacks it, `fix-<g>` owns
@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parents[2]  # <plugin>/skills/clone-from-videos/scripts
-V = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+V = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 HOOKS = PLUGIN / "hooks"
 TYPE_HEAD = re.compile(r"^# (T\d{2}):.*recorded screen\(s\): (.+)$", re.M)
 
@@ -1198,7 +1198,7 @@ def verify_brief(root: Path, port: int) -> str:
         pass
     base = f"http://127.0.0.1:{port}"
     return "\n".join([
-        "bench-clone unit: verify-tasks", f"# Verifier brief: tasks of {root}", "",
+        "bench-clone unit: verify-tasks", f"# Validator brief: tasks of {root}", "",
         f"Project dir: {root} · commit {sha or 'HEAD'} · your port {port} · modes run-checks and disprove · "
         f"references {PLUGIN}/skills/build-environment/references/tasks.md",
         f"Start the app: `cd {root} && nohup python3 server.py --port {port} > clone/notes/srv-{port}.log 2>&1 & "
@@ -1764,7 +1764,7 @@ def main(argv=None) -> int:
     ap.add_argument("project")
     ap.add_argument("--fix", action="store_true", help="fix units over the build units' files")
     ap.add_argument("--groups", type=int, default=0, help="number of groups (default: one per 45 recorded frames, 2 to 6, at most the concurrency)")
-    ap.add_argument("--tasks", action="store_true", help="the brief for one background verifier of every task")
+    ap.add_argument("--tasks", action="store_true", help="the brief for one background validator of every task")
     ap.add_argument("--task-units", action="store_true", help="one task-writing unit per recorded workflow")
     ap.add_argument("--repair", action="store_true", help="one unit per golden the newest task check finds failing")
     ap.add_argument("--task-critic", action="store_true", help="the brief for one background task critic of the task set")
@@ -1787,7 +1787,7 @@ def main(argv=None) -> int:
         out.mkdir(parents=True, exist_ok=True)
         p = out / "verify-tasks.md"
         p.write_text(verify_brief(root, lo + 30))
-        print(f"fanout: verifier brief -> {p}\nSpawn ONE Agent: subagent_type bench-clone:verifier, "
+        print(f"fanout: validator brief -> {p}\nSpawn ONE Agent: subagent_type bench-clone:validator, "
               f"run_in_background: true, description verify-tasks, prompt: \"Read {p} and do exactly what it says; "
               "it is your whole brief.\" Keep building while it runs; fix what its report names in the app or seed.")
         return 0

@@ -30,7 +30,7 @@ NO_HOOKS = ("{what} commits in {root}, whose secrets git hooks are not installed
             "({result}). Run `python3 {script} install` there first.")
 NO_ANSWER = ("{what} commits in {root}, and `git_hooks.py check` there gave no answer in {secs:g} s, so the "
              "secrets hooks are unproven. Run `python3 {script} check` there and fix what hangs.")
-GIT_HOOKS = Path(__file__).resolve().parents[1] / "skills" / "verify-benchmark" / "scripts" / "git_hooks.py"
+GIT_HOOKS = Path(__file__).resolve().parents[1] / "skills" / "validate-benchmark" / "scripts" / "git_hooks.py"
 CHECK_TIMEOUT = 20.0  # seconds; hooks.json gives this hook 30, and a hook killed at its timeout does not block
 
 
@@ -124,12 +124,12 @@ def main() -> int:
         ti = data.get("tool_input") or {}
         if tool in ("Agent", "Task"):
             kind = str(ti.get("subagent_type") or ti.get("agent_type") or "")
-            # a builder, verifier or critic spawned in the foreground blocks the lead for its whole run; in a solo
+            # a builder, validator or critic spawned in the foreground blocks the lead for its whole run; in a solo
             # build they run in the background
-            if (kind.startswith("bench-clone") and kind.rsplit(":", 1)[-1] in ("builder", "verifier", "critic", "task-builder", "task-critic")
+            if (kind.startswith("bench-clone") and kind.rsplit(":", 1)[-1] in ("builder", "validator", "critic", "task-builder", "task-critic")
                     and ti.get("run_in_background") not in (True, "true", "True") and _solo_here(data)
                     and _refuse_fg(data, "run_in_background" in ti)):
-                print(f"bench-clone guard: blocked {kind} in the foreground. In this solo build every builder, verifier "
+                print(f"bench-clone guard: blocked {kind} in the foreground. In this solo build every builder, validator "
                       "and critic runs with run_in_background: true, all of one kind in ONE message, while you keep "
                       "building what no unit owns (the seed, the shell, golden paths, tasks); apply each report as it "
                       "arrives. Send the same call again with run_in_background: true.", file=sys.stderr)

@@ -275,12 +275,12 @@ SUB_GIT_ALLOW = ["git status", "git log --grep commit", "git diff HEAD", "git re
                  "git show --no-textconv HEAD", "git diff --no-ext-diff", "x=$(ls); echo $x", "nice -n 19 git status",
                  "cd clone && git status && git diff --stat", "echo 'run git commit'", "grep -n 'git add' notes.md",
                  "cat .git/HEAD", "python3 /plugin/git_hooks.py check",
-                 "bash /plugin/skills/verify-benchmark/scripts/commit_units.sh screen-a app/screens/a.js",
+                 "bash /plugin/skills/validate-benchmark/scripts/commit_units.sh screen-a app/screens/a.js",
                  "cat > n.md <<'EOF'\ngit commit -m x\nEOF",
                  # a wrapper is looked through to its command: a $ argument of that command is not a command word
                  "timeout 300 python3 $B/check_env.py --route / --base-url http://127.0.0.1:9101 > $W/x.txt 2>&1",
                  "nice -n 19 python3 $S/walk_golden.py --task t1", "env -i A=b python3 $X/run.py",
-                 "timeout -s KILL 5m bash $P/skills/verify-benchmark/scripts/ci.sh .", "taskpolicy -b nice -n 19 git status",
+                 "timeout -s KILL 5m bash $P/skills/validate-benchmark/scripts/ci.sh .", "taskpolicy -b nice -n 19 git status",
                  "timeout --signal KILL 5 git status", "env --unset VAR python3 run.py",
                  # an interpreter's heredoc body is no shell: a JS template or $ line in it is no command word
                  "python3 - <<'EOF'\np = 'app/a.js'\ns = open(p).read().replace('x', '`${row.id}`')\n${tail}\nEOF",
@@ -547,7 +547,7 @@ def test_stop_bad_stdin_fails_open():
 
 # ---------------------------------------------------------------- agent_guard.py (PreToolUse Agent|Task, Workflow)
 
-SCRIPTS = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+SCRIPTS = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 
 
 def spawn(cwd, kind, tool="Agent", project_dir=None):
@@ -595,7 +595,7 @@ def test_agent_guard_blocks_builder_in_a_clone_with_no_repo(clone):
     assert p.returncode == 2 and "git_hooks.py" in p.stderr
 
 
-@pytest.mark.parametrize("kind", ["bench-clone:verifier", "bench-clone:auditor", "general-purpose", "builder", ""])
+@pytest.mark.parametrize("kind", ["bench-clone:validator", "bench-clone:auditor", "general-purpose", "builder", ""])
 def test_agent_guard_other_agents_pass(outside, clone, kind):
     for d in (outside, clone):  # clone has no hooks: only builders and workflows need them
         p = spawn(d, kind)
@@ -690,7 +690,7 @@ _S = "${CLAUDE_PLUGIN_ROOT}/skills/clone-from-videos/scripts"
     ("Grep", {"pattern": "def ", "path": str(PLUGIN / "skills")}, True),
     ("Grep", {"pattern": "x", "path": "/tmp/project"}, False),
     ("Bash", {"command": f"cat {_S}/stage.py"}, True),
-    ("Bash", {"command": f"sed -n 1,80p {PLUGIN}/skills/verify-benchmark/scripts/walk_golden.py"}, True),
+    ("Bash", {"command": f"sed -n 1,80p {PLUGIN}/skills/validate-benchmark/scripts/walk_golden.py"}, True),
     ("Bash", {"command": f"grep -rn flags {PLUGIN}/skills"}, True),
     ("Bash", {"command": f"python3 {_S}/quick_check.py ."}, False),
     ("Bash", {"command": f"python3 {_S}/compare_sheet.py . | head -20"}, False),

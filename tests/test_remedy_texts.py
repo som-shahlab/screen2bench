@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-WG = (Path(__file__).resolve().parents[1] / "bench-clone/skills/verify-benchmark/scripts/walk_golden.py").read_text()
+WG = (Path(__file__).resolve().parents[1] / "bench-clone/skills/validate-benchmark/scripts/walk_golden.py").read_text()
 
 
 @pytest.mark.parametrize("gone,present", [

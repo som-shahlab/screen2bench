@@ -21,7 +21,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[3]
 TEMPLATE = PLUGIN / "skills" / "build-environment" / "assets" / "app-template"
-VERIFY = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+VERIFY = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 TOOLS = ("walk_golden.py", "agent_view.py", "bench_common.py", "milestones.py")
 CONTRACT = {"start": "python3 server.py --port",
             "reset": "python3 tools/contract.py reset",

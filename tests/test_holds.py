@@ -406,11 +406,11 @@ def _lint(c, body="RESULT: GREEN \u2014 2 task(s); 0 WARN\n", after=1):
 
 def _all_done(c, gates="GREEN"):
     """Every work-list item closed with no quick_check run: markers for every type, a task per recorded workflow, a
-    GREEN task_lint on the current task files, a gates.py result on HEAD, and the critics, verifier
+    GREEN task_lint on the current task files, a gates.py result on HEAD, and the critics, validator
     and task critic run."""
     r = c.root
     import holds
-    for kind in ("critic", "verifier", "task-critic"):
+    for kind in ("critic", "validator", "task-critic"):
         holds.note_agent(r, kind)
     holds.update(r, "open:review", lambda _: "the fidelity review ran")
     (r / "app" / "app.js").write_text("// T01\n// T02\n// T03\n")
@@ -675,9 +675,9 @@ def test_a_critic_file_write_is_logged_with_the_agent_that_wrote_it(mk, path, ex
     assert [{k: v for k, v in g.items() if k != "t"} for g in got] == ([logged] if logged else [])
 
 
-@pytest.mark.parametrize("agent_type, final", [("bench-clone:builder", True), ("bench-clone:verifier", False)])
+@pytest.mark.parametrize("agent_type, final", [("bench-clone:builder", True), ("bench-clone:validator", False)])
 def test_finish_now_tells_a_builder_to_commit_and_any_other_subagent_to_report(mk, agent_type, final):
-    """Only a builder unit owns files to --final commit; a verifier or critic just returns."""
+    """Only a builder unit owns files to --final commit; a validator or critic just returns."""
     c = mk(ago=20)
     holds.update(c.root, "finish_at", lambda _: 1)
     out = c.run("post_tool.py", {"hook_event_name": "PostToolUse", "cwd": str(c.root), "tool_name": "Bash",

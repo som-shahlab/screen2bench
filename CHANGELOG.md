@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.59.2
+
+0.59.1 with two names changed to the ones the paper uses; no check or threshold changes. The paper's results were
+produced by 0.59.1 (tag `v0.59.1`), under the old names. The README's two diagrams are now the paper's final figures.
+
+- The `verify-benchmark` skill is now `validate-benchmark` (`/bench-clone:validate-benchmark`, scripts under
+  `skills/validate-benchmark/scripts/`), and the `verifier` agent is now `validator` (`bench-clone:validator`).
+  Hooks, workflows, briefs and docs use the new names.
+- A build started on 0.59.1 does not count a `verifier` it already ran, and its briefs name `bench-clone:verifier`,
+  which no longer exists: start a new build. In an existing project, re-run `git_hooks.py install` so its git hooks
+  point at the new script path.
+
 ## 0.59.1
 
 0.59.0 with three checks fixed to report what is true; no builder instruction changes. Found by auditing live builds of

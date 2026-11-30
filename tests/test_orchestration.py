@@ -73,14 +73,14 @@ def test_build_dry_run_order_ports_ownership_and_cap(tmp_path):
     # screens after catalog and shell
     for s in ("screen-work-list", "screen-fax"):
         assert calls[s]["start"] > calls["catalog"]["end"] and calls[s]["start"] > calls["shell"]["end"]
-    # one golden + one verifier per task (not per flow)
+    # one golden + one validator per task (not per flow)
     for t in ("t1", "t2", "t3", "t4"):
         assert f"golden-{t}" in calls and f"verify-{t}" in calls
         assert calls[f"verify-{t}"]["start"] > calls[f"golden-{t}"]["end"]
-        assert calls[f"verify-{t}"]["agentType"] == "bench-clone:verifier"
+        assert calls[f"verify-{t}"]["agentType"] == "bench-clone:validator"
         assert calls[f"golden-{t}"]["agentType"] == "bench-clone:builder"
         assert calls[f"golden-{t}"]["effort"] == "medium" and calls[f"verify-{t}"]["effort"] is None
-    # construction units run at medium effort; the verifier keeps the session effort
+    # construction units run at medium effort; the validator keeps the session effort
     assert {c["effort"] for c in out["calls"] if c["agentType"] == "bench-clone:builder"} == {"medium"}
     # recorded goldens start right after the catalog; unrecorded ones wait for their screens
     assert calls["golden-t2"]["start"] > calls["screen-fax"]["end"]
@@ -197,7 +197,7 @@ def test_check_dry_run_groups_fixes_by_file(tmp_path):
     out = dry("check.js", ARGS, tmp_path, fx)
     fixes = [c for c in out["calls"] if c["label"].startswith("fix1-")]
     assert sorted(c["label"] for c in fixes) == ["fix1-app-screens-fax-js", "fix1-clone-tasks-t1-json", "fix1-data-seed-json"]
-    assert {c["label"]: c["agentType"] for c in fixes}["fix1-clone-tasks-t1-json"] == "bench-clone:verifier"
+    assert {c["label"]: c["agentType"] for c in fixes}["fix1-clone-tasks-t1-json"] == "bench-clone:validator"
     assert out["result"]["gate"] == "GREEN"  # the canned re-check is GREEN
     assert all(c["start"] > max(x["end"] for x in out["calls"] if x["phase"] == "Gate") for c in fixes)
 

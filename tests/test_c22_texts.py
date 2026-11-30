@@ -91,7 +91,7 @@ def test_the_check_workflow_runs_the_ship_check(tmp_path):
     assert "ship-gate" in labels and not any("privacy" in x for x in labels)
     ship = next(c for c in out["calls"] if c["label"] == "ship-gate")
     blob = json.dumps(ship)
-    assert "/p/plug/skills/verify-benchmark/scripts/ship_check.sh" in blob and "privacy" not in blob.lower()
+    assert "/p/plug/skills/validate-benchmark/scripts/ship_check.sh" in blob and "privacy" not in blob.lower()
     assert out["result"]["ship"].startswith("GREEN") and "privacy" not in out["result"]
 
 
@@ -110,10 +110,10 @@ def test_no_build_unit_is_told_to_hide_values(tmp_path):
 def test_version_and_descriptions():
     plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
-    assert plugin["version"] == market["metadata"]["version"] == "0.59.1"
+    assert plugin["version"] == market["metadata"]["version"] == "0.59.2"
     assert "de-identified" not in plugin["description"] and "de-identified" not in json.dumps(market)
     raw = (REPO / "CHANGELOG.md").read_text()
-    assert re.search(r"^## (\S+)", raw, re.M).group(1) == "0.59.1"
+    assert re.search(r"^## (\S+)", raw, re.M).group(1) == "0.59.2"
     log = " ".join(raw.split())
     assert "with the personal-data hiding removed: recorded values ship verbatim." in log
     for change in ("the DONE hold reads the gates result (server, check_env, ship)", '"data value" is no longer a critic close reason',

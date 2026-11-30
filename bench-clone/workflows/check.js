@@ -3,7 +3,7 @@ export const meta = {
   description: 'bench-clone check: ship check, the full background check and one blind audit on HEAD, then fix units grouped by file, then a final re-check',
   whenToUse: 'clone-from-videos step 4, after the build workflow returns. Pass the JSON that next.py --workflow-args prints as args.',
   phases: [
-    { title: 'Gate', detail: 'ship_check.sh, ci_watch.sh --once, one blind verifier audit, in parallel' },
+    { title: 'Gate', detail: 'ship_check.sh, ci_watch.sh --once, one blind validator audit, in parallel' },
     { title: 'Fix', detail: 'one fix unit per file group' },
     { title: 'Recheck', detail: 'ship check and full check on the fixed commit' },
   ],
@@ -19,14 +19,14 @@ if (missing.length) throw new Error(`check: args missing ${missing.join(', ')}; 
 const P = A.project.replace(/\/+$/, '')
 const ROOT = (A.plugin || '').replace(/\/+$/, '')
 const S0 = A.scripts || {}
-const VER = S0.verify || `${ROOT}/skills/verify-benchmark/scripts`
+const VER = S0.verify || `${ROOT}/skills/validate-benchmark/scripts`
 const S = {
   verify: VER,
   commit_units: S0.commit_units || `${VER}/commit_units.sh`,
   ship_check: S0.ship_check || `${VER}/ship_check.sh`,
   refs: S0.refs || `${ROOT}/skills/build-environment/references`,
-  checks_ref: S0.checks_ref || `${ROOT}/skills/verify-benchmark/references/checks.md`,
-  audit_ref: S0.audit_ref || `${ROOT}/skills/verify-benchmark/references/audit.md`,
+  checks_ref: S0.checks_ref || `${ROOT}/skills/validate-benchmark/references/checks.md`,
+  audit_ref: S0.audit_ref || `${ROOT}/skills/validate-benchmark/references/audit.md`,
 }
 const CAP = Math.max(1, Math.min(64, Number(A.cap) || 8))
 // the build has finished when check runs, so check reuses the same port range from its start
@@ -70,21 +70,21 @@ const COMMON = [
 const ship = (tag) => slot(() => agent([COMMON,
   `SHIP CHECK (${tag}). Run in the foreground: cd ${q(P)} && bash ${q(S.ship_check)} . It checks that no never-ship path is tracked, that no image is a copy of a recording frame, and that no secret is in the tree or the git history, and prints a RESULT line with its log path.`,
   'Return result, the HEAD short sha, the log path, and one finding per RED line (file, line, check "ship", the check and class in what).',
-].join('\n'), { label: `ship-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:verifier' }))
+].join('\n'), { label: `ship-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:validator' }))
 
 const fullCheck = (tag) => slot(() => agent([COMMON,
   `FULL CHECK (${tag}) of HEAD. If clone/evidence/ci/<HEAD short sha>.txt already exists, use it. Otherwise start, with run_in_background, from ${q(P)}:`,
   `  bash ${q(`${S.verify}/ci_watch.sh`)} --project ${q(P)} --once --min-gap 0 --ports "${port(0)} ${port(1)} ${port(2)} ${port(3)} ${port(4)}" > clone/evidence/ci/watch-${tag}.log 2>&1`,
   'and check for the result file with one short command per turn (no sleep loops: the guard blocks them). It covers pytest, check_env, walk_golden, check_tasks and sweep_controls.',
   `Return result (the file's first RESULT line), sha, the file path, and one finding per RED line: the file a fix touches (a route -> its app/screens/<id>.js from clone/trace/screens.md; a task -> clone/tasks/<id>.json for eval faults or clone/golden/<id>.json for a golden step), check "ci:<script>". Triage only by ${S.checks_ref} when a RED line is unclear.`,
-].join('\n'), { label: `full-check-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:verifier' }))
+].join('\n'), { label: `full-check-${tag}`, phase: tag === 'final' ? 'Recheck' : 'Gate', schema: GATE, agentType: 'bench-clone:validator' }))
 
 const audit = () => slot(() => agent([COMMON,
   `BLIND AUDIT of HEAD, whole build, port ${port(5)}. You did not build any of it. If clone/notes/reports/audit-<HEAD short sha>.json exists, return its content.`,
   'Mode screen-check for every route in clone/trace/screens.md: python3 check_env.py --route R --base-url <yours> saves a screenshot; compare it with the screen\'s key frames in clone/private/packets/<id>/ (and its text checklist). List MISSING / WRONG / EXTRA items; EXTRA (in no frame) is a defect even if helpful.',
   `Also run python3 ${S.verify}/fidelity.py --routes-only --base-url <yours> and add its worst pairs.`,
   'Group findings by the file a fix touches. Save them as clone/notes/reports/audit-<sha>.json, then return them (check "audit").',
-].join('\n'), { label: 'audit', phase: 'Gate', schema: GATE, agentType: 'bench-clone:verifier' }))
+].join('\n'), { label: 'audit', phase: 'Gate', schema: GATE, agentType: 'bench-clone:validator' }))
 
 // ---- gate: all three at once; the barrier is real (fix groups need every finding) ---------------------------------
 phase('Gate')
@@ -116,7 +116,7 @@ for (let round = 1; round <= ROUNDS; round++) {
       `2. Fix the app (or the eval, if this is a task file and the fault is the eval), never a check, never a goal. Your one reference: ${ref}.`,
       `3. Re-run only what the change touches (check_env/sweep_controls --route, or walk_golden --task) on your port.`,
       `4. Commit: cd ${q(P)} && bash ${q(S.commit_units)} ${id} ${q(file)} ; return its sha.`,
-    ].join('\n'), { label: id, phase: 'Fix', schema: FIXED, agentType: isTask ? 'bench-clone:verifier' : 'bench-clone:builder' }))
+    ].join('\n'), { label: id, phase: 'Fix', schema: FIXED, agentType: isTask ? 'bench-clone:validator' : 'bench-clone:builder' }))
   }))
   history.push({ round, groups: groups.length, committed: fixes.filter(f => f && (f.status === 'committed' || f.status === 'done')).length })
   phase('Recheck')

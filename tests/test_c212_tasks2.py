@@ -12,7 +12,7 @@ import pytest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "bench-clone"
 HOOKS = PLUGIN / "hooks"
-SCRIPTS = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+SCRIPTS = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 sys.path.insert(0, str(HOOKS))
 sys.path.insert(0, str(SCRIPTS))
 

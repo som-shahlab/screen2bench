@@ -1436,7 +1436,7 @@ def own_server(root: Path, base: str) -> tuple[str, list]:
     """(url, processes) of a server of the walk's own, started from the working tree on a free port the way check_tasks
     starts its replay servers, so a build that restarts its server mid-walk cannot cut the walk (c22 PA: the lead
     restarted the server it shared with a running walk); (base, []) when none starts, and the walk uses --base-url."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "validate-benchmark" / "scripts"))
     t0 = time.time()
     try:
         import subprocess  # noqa: PLC0415

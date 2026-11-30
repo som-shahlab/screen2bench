@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
 
 import agent_view  # noqa: E402
 import task_rules  # noqa: E402  (the task-writing rules)

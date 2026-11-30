@@ -8,7 +8,7 @@ import pytest
 
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(BC / "hooks"))
-sys.path.insert(0, str(BC / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(BC / "skills" / "validate-benchmark" / "scripts"))
 import task_rules  # noqa: E402  (the task-writing rules)
 import guard  # noqa: E402
 import holds  # noqa: E402
@@ -85,7 +85,7 @@ def test_dropping_a_citation_never_clears_a_wrong_value(task, n_red):
 
 def _spawn(root, offered=False):
     import subprocess
-    ti = {"subagent_type": "bench-clone:verifier", "prompt": "x", "description": "x"}
+    ti = {"subagent_type": "bench-clone:validator", "prompt": "x", "description": "x"}
     if offered:
         ti["run_in_background"] = False
     data = {"tool_name": "Agent", "cwd": str(root), "tool_input": ti}

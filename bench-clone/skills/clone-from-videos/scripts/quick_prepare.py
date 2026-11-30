@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parents[2]
-V = PLUGIN / "skills" / "verify-benchmark" / "scripts"
+V = PLUGIN / "skills" / "validate-benchmark" / "scripts"
 PREP = PLUGIN / "skills" / "trace-recordings" / "scripts" / "prep.sh"
 XROWS = PLUGIN / "skills" / "build-environment" / "scripts" / "extra_rows.py"
 
