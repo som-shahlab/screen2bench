@@ -168,7 +168,7 @@ def commit_board(root: Path, data: dict) -> str:
     # name the changed tasks' own check, so a task is checked when it is edited and not only near the end
     ids = sorted({Path(p).stem for p in diff.splitlines()
                   if p.startswith("clone/tasks/") and p.endswith(".json") and (root / p).is_file()})
-    ct = Path(__file__).resolve().parents[1] / "skills" / "verify-benchmark" / "scripts" / "check_tasks.py"
+    ct = Path(__file__).resolve().parents[1] / "skills" / "validate-benchmark" / "scripts" / "check_tasks.py"
     hint = (f"\nTask file(s) changed in this commit: {' '.join(ids)}. Check them now in the background while you keep "
             f"working (`nohup python3 {ct} --task {' '.join(ids)} > /dev/null 2>&1 &`; the log lands in "
             "clone/evidence/), and fix each RED line it reports." if ids else "")
@@ -333,7 +333,7 @@ def check_block(root: Path, data: dict) -> str:
     lane = lane_line(root, d, sb, claims)
     tlane = task_lane_line(root, d, sb, claims)
     task = ""
-    if d.get("tasks_due"):   # the top task item (the verifier once it is late), when Next itself is not a task item
+    if d.get("tasks_due"):   # the top task item (the validator once it is late), when Next itself is not a task item
         rk = sb._ranked(d)
         top = next((c for c in rk if c[0] in sb.TASK_KINDS), None)
         if top is not None and top[2] != item and rk and rk[0][0] != "finish":
@@ -483,7 +483,7 @@ def main() -> int:
             try:  # a subagent spends in parallel; the room's margin reads this (build_hold.agents_active)
                 import time as _t
                 holds.update(root, "agent_seen", lambda _: _t.time())
-                if "verifier" in str(data.get("agent_type") or ""):   # the task item reads the verifier's own calls
+                if "validator" in str(data.get("agent_type") or ""):   # the task item reads the validator's own calls
                     holds.update(root, "verifier_seen", lambda _: _t.time())
             except Exception:  # noqa: BLE001
                 pass

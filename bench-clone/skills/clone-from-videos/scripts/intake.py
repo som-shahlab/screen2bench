@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-GIT_HOOKS = Path(__file__).resolve().parents[2] / "verify-benchmark" / "scripts" / "git_hooks.py"
+GIT_HOOKS = Path(__file__).resolve().parents[2] / "validate-benchmark" / "scripts" / "git_hooks.py"
 VIDEO = ("mp4", "mov", "webm", "mkv", "m4v", "avi", "mp3", "wav", "m4a")
 NEVER_SHIP = ["clone/frames/", "clone/raw/", "clone/evidence/", "clone/private/", "clone/NOW.md", "clone/notes/",
               "inputs/", "recordings/", ".trash/", "__pycache__/", "*.pyc", *[f"*.{e}" for e in VIDEO]]

@@ -76,7 +76,7 @@ More detail:
   the decision wrong must not score near full marks.
 
 ## Proving it
-The full `python3 ${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts/check_tasks.py` shows no task RED: it replays
+The full `python3 ${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts/check_tasks.py` shows no task RED: it replays
 each golden path in the visible viewport, checks that the reset state fails the evals and that wrong runs fail (each
 saving step left out, other text, the next option, the neighbouring same-named control, another record);
 `task_lint.py .` findings are fixed if time allows; `check_tasks` reds a goal

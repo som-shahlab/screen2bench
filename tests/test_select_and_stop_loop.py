@@ -9,7 +9,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 PLUGIN = HERE.parent / "bench-clone"
-sys.path.insert(0, str(PLUGIN / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(PLUGIN / "skills" / "validate-benchmark" / "scripts"))
 sys.path.insert(0, str(PLUGIN / "skills" / "clone-from-videos" / "scripts"))
 sys.path.insert(0, str(PLUGIN / "hooks"))
 
@@ -166,7 +166,7 @@ def test_task_state_reads_the_hold_and_the_verifier_files(tmp_path):
     assert sb.task_state(r, 2)["verify_due"] is False
 
 
-# ---------------------------------------------------------------- the stop loop: worn items, the verifier, unbuilt screens
+# ---------------------------------------------------------------- the stop loop: worn items, the validator, unbuilt screens
 def test_one_worn_item_never_crashes_and_the_close_out_is_never_passed_over(monkeypatch):
     """A single ranked item named 3 times with no gain never raises IndexError (FINISH is the only item then)."""
     for kind, name in (("target", "s001"), ("finish", "finish")):

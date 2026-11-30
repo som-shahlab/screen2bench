@@ -10,7 +10,7 @@ import pytest
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(BC / "hooks"))
 sys.path.insert(0, str(BC / "skills" / "clone-from-videos" / "scripts"))
-sys.path.insert(0, str(BC / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(BC / "skills" / "validate-benchmark" / "scripts"))
 import holds  # noqa: E402
 import look_guard  # noqa: E402
 import opening  # noqa: E402

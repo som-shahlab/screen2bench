@@ -401,7 +401,7 @@ def frame_lines(root: Path, frame_id: str, path: Path) -> list[tuple[str, tuple]
             return [(w[0], tuple(w[1:5])) for w in ws]
     except (OSError, ValueError, KeyError):
         pass
-    sys.path.insert(0, str(HERE.parents[1] / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(HERE.parents[1] / "validate-benchmark" / "scripts"))
     from frame_evidence import ocr_boxes  # noqa: PLC0415
     return ocr_boxes(path)
 

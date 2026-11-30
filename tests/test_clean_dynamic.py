@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'verify-benchmark' / 'scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'validate-benchmark' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import walk_golden as wg  # noqa: E402
 from bench_common import Env  # noqa: E402
@@ -497,7 +497,7 @@ def test_the_option_right_after_the_golden_one_is_tried_first():
 
 # ------------------------------------------------------------------ 0.52 A19: correct runs must pass
 def _cr():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
     import walk_golden
     return walk_golden._correct_runs
 
@@ -549,7 +549,7 @@ def test_v20_leaves_a_fully_copied_or_short_text_alone():
 
 # ------------------------------------------------------------------ 0.52 A20: the goal leaves the options to the screen
 def _go():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
     import walk_golden
     return walk_golden._goal_options
 
@@ -568,7 +568,7 @@ def test_v21_counts_the_on_screen_options_the_goal_names(goal, n):
 
 # ------------------------------------------------------------------ 0.52 A21: the goal leaves the lookups to the agent
 def _gh():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
     import walk_golden
     return walk_golden._goal_hands_values
 

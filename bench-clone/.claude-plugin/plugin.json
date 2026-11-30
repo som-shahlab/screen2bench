@@ -1,6 +1,6 @@
 {
   "name": "bench-clone",
-  "version": "0.59.1",
+  "version": "0.59.2",
   "description": "Turn 1-10 screen recordings of a web app (healthcare admin software included) into a resettable clone with tasks and deterministic evals that computer-use agents can be benchmarked on.",
   "author": {
     "name": "Yash Maheshwari"

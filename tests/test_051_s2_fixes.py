@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 BC = ROOT / "bench-clone"
-V = BC / "skills" / "verify-benchmark" / "scripts"
+V = BC / "skills" / "validate-benchmark" / "scripts"
 sys.path.insert(0, str(V))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import walk_golden as wg  # noqa: E402
@@ -46,7 +46,7 @@ def test_a_base_server_that_does_not_answer_is_never_replayed_on(project, monkey
 
 def test_an_explicit_base_url_on_an_older_commit_is_replaced_by_working_tree_servers(project, monkeypatch):
     root, _, head = project
-    unit, url = _health_server('feedface00+dirty')   # the verifier's server, started before the units committed
+    unit, url = _health_server('feedface00+dirty')   # the validator's server, started before the units committed
     try:
         lines, served = [], {}
         started = _spy_spawns(monkeypatch)

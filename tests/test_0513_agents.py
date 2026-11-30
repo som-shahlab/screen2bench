@@ -49,7 +49,7 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
     it = worklist.reviews(root, has_tasks=True)
     assert not it["done"] and "DUE now" in it["detail"] and "task-critic" in it["detail"]
     calls = [("bench-clone:critic", "critic group A"), ("general-purpose", "critic group B"),
-             ("bench-clone:verifier", "verify tasks"),
+             ("bench-clone:validator", "verify tasks"),
              ("bench-clone:task-critic", "task review"),
              ("general-purpose", "explore")]
     for kind, desc in calls:
@@ -57,7 +57,7 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
                                      "tool_input": {"subagent_type": kind, "description": desc, "prompt": "x",
                                                     "run_in_background": True}}, env)
         assert out[0] == 0, out
-    assert holds.agents_run(root) == {"critic": 2, "verifier": 1, "task-critic": 1}
+    assert holds.agents_run(root) == {"critic": 2, "validator": 1, "task-critic": 1}
     d = root / "clone" / "private" / "review"
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.md").write_text("# Review\n\n## Group A\n- s001\n")
@@ -68,7 +68,7 @@ def test_launched_agents_are_counted_and_shown_as_item_5(root, env):
 def test_the_card_names_the_agents_and_item_5(root):
     every_type_coded(root)
     text = session_context.card(root, "compact")
-    for kind in ("bench-clone:critic", "bench-clone:verifier"):
+    for kind in ("bench-clone:critic", "bench-clone:validator"):
         assert kind in text, kind
     assert "5 fresh-context reviews" in text
 

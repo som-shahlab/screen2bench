@@ -12,7 +12,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 SKILLS = HERE.parent / "bench-clone" / "skills"
-VB = SKILLS / "verify-benchmark" / "scripts"
+VB = SKILLS / "validate-benchmark" / "scripts"
 CV = SKILLS / "clone-from-videos" / "scripts"
 PREP = SKILLS / "trace-recordings" / "scripts" / "prep.py"
 sys.path[:0] = [str(CV), str(VB), str(PREP.parent)]

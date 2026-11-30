@@ -1,4 +1,4 @@
-"""Shared helpers for the verify-benchmark scripts: project config, environment contract client, eval scoring,
+"""Shared helpers for the validate-benchmark scripts: project config, environment contract client, eval scoring,
 and the RESULT line every script ends with. Standard library only, except `jmespath` for evals.
 
 Project layout (inside the user's clone project, found by walking up to a `clone/config.json`):

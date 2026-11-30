@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
 sys.dont_write_bytecode = True
 import walk_golden as wg  # noqa: E402
 

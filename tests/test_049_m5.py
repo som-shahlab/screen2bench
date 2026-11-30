@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / 'bench-clone' / 'skills' / 'verify-benchmark' / 'scripts'))
+sys.path.insert(0, str(HERE.parent / 'bench-clone' / 'skills' / 'validate-benchmark' / 'scripts'))
 sys.path.insert(0, str(HERE))
 import walk_golden as wg  # noqa: E402
 

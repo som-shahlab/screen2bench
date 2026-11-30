@@ -63,7 +63,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SKILLS = HERE.parents[1]
-for _p in (HERE, SKILLS / "verify-benchmark" / "scripts", SKILLS / "build-environment" / "scripts"):
+for _p in (HERE, SKILLS / "validate-benchmark" / "scripts", SKILLS / "build-environment" / "scripts"):
     sys.path.insert(0, str(_p))
 
 VIDEO_EXT = {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"}

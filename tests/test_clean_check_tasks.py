@@ -13,7 +13,7 @@ import types
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'verify-benchmark' / 'scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'bench-clone' / 'skills' / 'validate-benchmark' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import check_tasks as ct  # noqa: E402
 

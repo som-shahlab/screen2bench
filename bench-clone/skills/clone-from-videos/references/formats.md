@@ -1,7 +1,7 @@
 # Formats (solo build)
 
 Formats only; what to build and why is in the stage text `stage.py` prints. `$N` = this skill's `scripts/`, `$V` =
-`${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts`. Commit with `bash $V/commit_units.sh <name> <files and
+`${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts`. Commit with `bash $V/commit_units.sh <name> <files and
 folders you wrote>` (e.g. `app data actions server.py clone/trace`).
 
 ## The app

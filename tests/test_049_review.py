@@ -39,7 +39,7 @@ import subprocess  # noqa: E402
 import time  # noqa: E402
 import types  # noqa: E402
 
-V = HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"
+V = HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"
 HOLD = """
 import sys, time
 sys.path.insert(0, sys.argv[1])

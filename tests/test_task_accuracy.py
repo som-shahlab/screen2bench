@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
 
 import check_tasks as ct  # noqa: E402
 import task_rules  # noqa: E402  (the task-writing rules)
@@ -262,7 +262,7 @@ def test_bad_task_files_are_red_rows_not_a_crash(tmp_path):
     (d / "a.json").write_text(json.dumps(_task(id="b")))
     (d / "c.json").write_text("{not json")
     (d / "e.json").write_text("[1]")
-    p = subprocess.run([sys.executable, str(HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"
+    p = subprocess.run([sys.executable, str(HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"
                         / "check_tasks.py"), "--quick"], cwd=tmp_path, capture_output=True, text=True, timeout=120)
     out = p.stdout + p.stderr
     assert "Traceback" not in out and p.returncode != 0, out

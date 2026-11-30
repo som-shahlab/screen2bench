@@ -27,7 +27,7 @@ late. The plugin's agents and scripts exist for exactly this; use them at every 
 | as each critic reports | one `bench-clone:builder` fix unit per build group, over the same files: the critics' items, dead controls (`sweep_controls.py`), every frame still unread | `scripts/fanout.py <project> --fix` |
 | when the TASKS guide arrives | one `bench-clone:task-builder` per unit `fanout.py --task-units` prints (one per workflow, at most 3 at a time): each writes its workflow's tasks (goldens from names.py), ships each on `check_tasks.py --task <id> --ship`, and puts seed rows in its report | the write-tasks skill (its brief recipe; the TASKS guide gives the absolute paths) |
 | once every workflow's task unit has returned and the tasks pass their ship check | one `bench-clone:task-critic` over the set: opens each record as an agent would, writes `clone/private/review/tasks.critic.md` | the write-tasks skill |
-| once tasks exist | one `bench-clone:verifier`: walks every golden path, tries to break each eval, reports | `scripts/fanout.py <project> --tasks` writes its brief (`walk_golden.py`, `check_tasks.py`) |
+| once tasks exist | one `bench-clone:validator`: walks every golden path, tries to break each eval, reports | `scripts/fanout.py <project> --tasks` writes its brief (`walk_golden.py`, `check_tasks.py`) |
 
 You read sheets and coordinate; you do not write the first shell, the seed or the screens (the shell and the seed are
 the shell unit's, the screens the build units'; a hook refuses your writes to app files until build-shell has
@@ -60,4 +60,4 @@ An app serving `/__bench/health|state|reset|clock`, `clone/tasks/*.json` (goal, 
 
 ## Paths
 
-`$V` = `${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts` (commit_units.sh). Interactive sessions only (a solo, headless build skips this): `$N` = `${CLAUDE_SKILL_DIR}/scripts` (prompt_intake.py, next.py, status.py); `python3 $N/next.py <project> --workflow-args` prints every other script path (intake, prep, ship check) and the JSON args both workflows take; references/workflow-path.md, efficiency.md, lessons.md, check-in.md and final-report.md are for those sessions too.
+`$V` = `${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts` (commit_units.sh). Interactive sessions only (a solo, headless build skips this): `$N` = `${CLAUDE_SKILL_DIR}/scripts` (prompt_intake.py, next.py, status.py); `python3 $N/next.py <project> --workflow-args` prints every other script path (intake, prep, ship check) and the JSON args both workflows take; references/workflow-path.md, efficiency.md, lessons.md, check-in.md and final-report.md are for those sessions too.

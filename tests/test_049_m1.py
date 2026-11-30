@@ -28,7 +28,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-SCRIPTS = REPO / 'bench-clone' / 'skills' / 'verify-benchmark' / 'scripts'
+SCRIPTS = REPO / 'bench-clone' / 'skills' / 'validate-benchmark' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / 'bench-clone' / 'hooks'))
@@ -36,7 +36,7 @@ import walk_golden as wg  # noqa: E402
 from bench_common import Env  # noqa: E402
 
 BASE_COMMIT = 'e7b6687'   # the walker before the re-find change
-WG_REL = 'bench-clone/skills/verify-benchmark/scripts/walk_golden.py'
+WG_REL = 'bench-clone/skills/verify-benchmark/scripts/walk_golden.py'   # its path at BASE_COMMIT
 
 
 def _free_port() -> int:

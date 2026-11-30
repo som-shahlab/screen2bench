@@ -269,7 +269,7 @@ def lead_sig(root: Path) -> list:
 
 def agent_set(root: Path, data: dict) -> list[str]:
     """The running-agent set: the live claims' unit names (opening.live_claims), else the ids of the live agents the
-    Stop input lists (an agent with no claim, such as a critic or the task verifier). Sorted."""
+    Stop input lists (an agent with no claim, such as a critic or the task validator). Sorted."""
     try:
         import opening
         claims = sorted(opening.live_claims(root))
@@ -493,7 +493,7 @@ def recent_claims(root: Path, secs: float = CLAIM_RECENT_S) -> dict:
             return {}
         common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root,
                                 capture_output=True, text=True, timeout=GIT_WAIT_S).stdout.strip()
-        import unit_claims   # opening put verify-benchmark/scripts on sys.path
+        import unit_claims   # opening put validate-benchmark/scripts on sys.path
         fresh = unit_claims.live(str(Path(common) / "bench-units" / "claims"), secs) if common else {}
         return {u: ps for u, ps in live.items() if u in fresh}
     except Exception:  # noqa: BLE001
@@ -840,7 +840,7 @@ def _app_changed(root: Path, sha: str) -> list:
 
 
 def _bench_common():
-    v = str(HERE.parents[0] / "skills" / "verify-benchmark" / "scripts")
+    v = str(HERE.parents[0] / "skills" / "validate-benchmark" / "scripts")
     if v not in sys.path:
         sys.path.insert(0, v)
     import bench_common  # noqa: PLC0415
@@ -1041,7 +1041,7 @@ def _claim_files(root: Path) -> list:
     if d is None or not d.is_dir():
         return []
     import time
-    sys.path.insert(0, str(HERE.parents[0] / "skills" / "verify-benchmark" / "scripts"))
+    sys.path.insert(0, str(HERE.parents[0] / "skills" / "validate-benchmark" / "scripts"))
     import unit_claims  # noqa: PLC0415
     ttl = float(os.environ.get("BENCH_UNITS_CLAIM_TTL") or unit_claims.CLAIM_TTL)
     out = []
@@ -1470,12 +1470,12 @@ def parallel_gaps(root: Path) -> list[str]:
     if opening._solo(root) and not opening.fanned_out(root):
         out.append(f"the screens were never fanned out to builders (python3 {opening.FANOUT_SCRIPT} <project>; the "
                    "fan-out counts once a builder has committed)")
-    # the tasks get one background verifier (fanout.py --tasks) before DONE, so what check_tasks flags is acted on
+    # the tasks get one background validator (fanout.py --tasks) before DONE, so what check_tasks flags is acted on
     try:
         tasks = [p for d in ("tasks", "clone/tasks") for p in (root / d).glob("*.json")]
         rep = root / "clone" / "notes" / "reports" / "verify-tasks.md"
         if opening._solo(root) and tasks and not rep.is_file():   # once: a rerun per task edit would loop
-            out.append(f"the tasks were never checked by the verifier agent (python3 "
+            out.append(f"the tasks were never checked by the validator agent (python3 "
                        f"{opening.FANOUT_SCRIPT} <project> --tasks, then spawn what it prints in the background)")
     except OSError:
         pass

@@ -45,7 +45,7 @@ brief), and leads the build, delegating to its agents: environment reconstructio
 while the critics review the screens), then the close-out. A clone that fits one context (up to about 40 screens)
 follows the single-session playbook (`scripts/stage.py` prints its stage). A larger clone runs through the `build`
 and `check` workflows in `workflows/`; with a person present, that path may ask one batch of intake questions and
-schedules an hourly check-in. Episodes are a separate step: `/bench-clone:verify-benchmark`.
+schedules an hourly check-in. Episodes are a separate step: `/bench-clone:validate-benchmark`.
 
 | Skill | Does |
 |---|---|
@@ -53,7 +53,7 @@ schedules an hourly check-in. Episodes are a separate step: `/bench-clone:verify
 | `trace-recordings` | Frames and contact sheets from the videos; an action trace with visible effects |
 | `build-environment` | Contract, seeded state and shared shell, then screens; a starter app template |
 | `write-tasks` | The task set: one `task-builder` per recorded workflow, one `task-critic` over the set, then the task checks |
-| `verify-benchmark` | The check scripts, episode runner and audit protocol |
+| `validate-benchmark` | The check scripts, episode runner and audit protocol |
 
 | Agent | Does |
 |---|---|
@@ -61,7 +61,7 @@ schedules an hourly check-in. Episodes are a separate step: `/bench-clone:verify
 | `critic` | Fidelity review: writes how one group of screens differs from its recording; never edits the app |
 | `task-builder` | Writes one recorded workflow's tasks (goal, golden path, evals), or repairs one task, and runs the task checks |
 | `task-critic` | Adversarial review of a task set it did not write, run in the clone the way a tested agent would; never edits the tasks |
-| `verifier` | Checks work it did not build: runs the verify scripts, compares a screen with its recording, tries to disprove a claim |
+| `validator` | Checks work it did not build: runs the verify scripts, compares a screen with its recording, tries to disprove a claim |
 | `auditor` | Labels one agent episode with step-level proof (screenshot, the model's own words, click replay) |
 
 The hooks act only inside a clone project (a folder with `clone/config.json`). Elsewhere they do nothing, apart from

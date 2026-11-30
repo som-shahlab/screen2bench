@@ -2958,7 +2958,7 @@ def check_counterexamples(root: Path, tasks: list[dict], log, base_url: str | No
     rows: list[dict] = []
     urls, procs, solo = (list(cfg.get('replay_urls') or []) if not shard else [], [], None)
     # replay only on a server that serves the working tree: when the base server (the configured one, or a --base-url
-    # such as a unit's or a verifier's own server) does not answer or serves another commit, every replay runs on
+    # such as a unit's or a validator's own server) does not answer or serves another commit, every replay runs on
     # servers started here from the working tree. A --base-url that serves HEAD is taken as given
     stale = None if urls else _stale_base(root, cfg)
     if served is not None:

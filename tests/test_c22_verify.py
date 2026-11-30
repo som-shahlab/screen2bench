@@ -185,7 +185,7 @@ def _defs(src: str) -> dict[str, list]:
 def test_words_harvesters_ast_equal_to_c19():
     """Every definition in words.py equals c19's in carry_over/deid_scan/surrogates, modulo 0.57.0's renames,
     reworded docstrings and the lazy `from deid_scan import known` (known now lives in the same module)."""
-    base = "bench-clone/skills/verify-benchmark/scripts/"
+    base = "bench-clone/skills/verify-benchmark/scripts/"   # the paths at c89eaef
     srcs = [_c19(base + "carry_over.py"), _c19(base + "deid_scan.py"),
             _c19("bench-clone/skills/build-environment/scripts/surrogates.py")]
     if None in srcs:

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(HERE.parent / "bench-clone" / "skills" / "validate-benchmark" / "scripts"))
 pw_api = pytest.importorskip("playwright.sync_api")
 
 import agent_view  # noqa: E402

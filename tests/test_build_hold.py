@@ -89,7 +89,7 @@ def finished(r):
     """No objective gap: both types built on a reach walk of HEAD, the workflow's task, both screens at target, the
     privacy reviewer run."""
     task(r)
-    fo = r / "clone" / "private" / "fanout"  # a fan-out counts once a builder committed; the verifier reported
+    fo = r / "clone" / "private" / "fanout"  # a fan-out counts once a builder committed; the validator reported
     fo.mkdir(parents=True, exist_ok=True)
     (fo / "groups.json").write_text('{"g1": ["T01", "T02"]}')
     (r / "clone" / "notes" / "reports").mkdir(parents=True, exist_ok=True)

@@ -290,7 +290,7 @@ def rules_card(root: Path, part: int = 1) -> str:
 AGENTS_LINE = ("Agents (Agent tool, subagent_type as named, run_in_background: true; keep working while they run): "
                "bench-clone:builder builds one unit (fanout.py prints the briefs); bench-clone:critic compares a screen "
                "group with its recording at full size (the fidelity review, once every type has code: review_pairs.py); "
-               "bench-clone:verifier walks every golden path and tries to break each eval (once tasks exist: fanout.py "
+               "bench-clone:validator walks every golden path and tries to break each eval (once tasks exist: fanout.py "
                "--tasks); bench-clone:task-builder plans, writes and checks one recorded workflow's tasks (fanout.py --task-units "
                "prints them, at most 3 at once); bench-clone:task-critic reads every task as a tested agent would (once "
                "every workflow's task unit has returned: fanout.py --task-critic). Work-list item 5 shows which ran.")

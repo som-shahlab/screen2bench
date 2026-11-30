@@ -53,7 +53,7 @@ one record interfere, since one's finished state can pass the other's checks.
    one is needed, never write `data/seed.json`: put the exact rows in your report as `seed:` lines, `seed: <list> {row JSON}` (same shape as existing rows,
    after the recorded rows, the first screen of every recorded list unchanged, its facts on 2-3 recorded screens).
 2. **Golden path.** Write `golden` from the live page's control names
-   (`python3 <plugin>/skills/verify-benchmark/scripts/names.py --route <path>`): the route an agent would take from
+   (`python3 <plugin>/skills/validate-benchmark/scripts/names.py --route <path>`): the route an agent would take from
    `start` through the last saved change, made of the lookups the decision rests on and the work itself. Where two
    controls share a name, give the step `nth` and read that row's own record in an eval, so the neighbouring one fails.
    Set `start`, `workflow` (your plan entry's workflow key) and `max_steps` (at least 2x the golden gestures) as
@@ -71,9 +71,9 @@ one record interfere, since one's finished state can pass the other's checks.
    clone's own and the same from every reset: the eval compares the note with the field that holds it, never a literal
    from the recording.
 5. **metadata**: track ("flow" or "novel", standard item 1), settled_outcome, outcome_basis, what_makes_it_hard, deciding_facts (2+, each with its screen), options.
-6. **Prove it.** `python3 <plugin>/skills/verify-benchmark/scripts/check_tasks.py --task <id> --ship` GREEN (static
+6. **Prove it.** `python3 <plugin>/skills/validate-benchmark/scripts/check_tasks.py --task <id> --ship` GREEN (static
    checks, task_lint, one golden replay), then the full one-task check
-   `python3 <plugin>/skills/verify-benchmark/scripts/check_tasks.py --task <id>` in the foreground with a Bash timeout
+   `python3 <plugin>/skills/validate-benchmark/scripts/check_tasks.py --task <id>` in the foreground with a Bash timeout
    of 600000: it replays the wrong runs and each must fail an eval. Go to the next task only when it shows no RED (task_lint runs inside it;
    its length line is a WARN): fix a RED in the task (add the eval that tells the wrong run apart), or put the record rows that fix it in
    your report as `seed:` lines; never weaken a check to pass and never edit app code.

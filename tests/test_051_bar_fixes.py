@@ -106,7 +106,7 @@ def test_an_empty_or_non_object_final_state_with_no_golden_is_not_checked(tmp_pa
 
 def test_the_counterexample_format_in_the_guidance_is_a_replayed_golden():
     bc = Path(__file__).resolve().parents[1] / 'bench-clone'
-    checks = (bc / 'skills' / 'verify-benchmark' / 'references' / 'checks.md').read_text()
+    checks = (bc / 'skills' / 'validate-benchmark' / 'references' / 'checks.md').read_text()
     (row,) = [ln for ln in checks.splitlines() if ln.startswith('| counterexample |')]
     assert '{task, golden, expect, why}' in row and 'final_state' not in row.split('golden')[0], row
     for p in bc.rglob('*.md'):

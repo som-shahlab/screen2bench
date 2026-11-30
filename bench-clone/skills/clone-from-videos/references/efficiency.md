@@ -39,6 +39,6 @@ None of that was slow typing. It came from waiting, and from doing things one at
   - Start long commands (reach, the full quick_check, validate) with `run_in_background` and keep building; their results arrive as notifications. A solo build never waits on one (the hooks refuse foreground waits); only the close-out at FINISH NOW runs its gates in the foreground.
   - In that run, 706 status polls and 127 foreground sleeps added up to hours.
 - **Find every error in one pass.**
-  - Coverage comes from one full audit per build: one verifier compares every screen with its keyframes and returns all findings grouped by the file a fix would touch. (One audit agent per video costs more and finds no more on recorded items.) One builder then takes each file's batch, not one finding at a time.
+  - Coverage comes from one full audit per build: one validator compares every screen with its keyframes and returns all findings grouped by the file a fix would touch. (One audit agent per video costs more and finds no more on recorded items.) One builder then takes each file's batch, not one finding at a time.
 - **Profile before calling something flaky.** A "load flake" that lasted days was our own code.
 - **Re-plan when the ETA slips,** not when the user asks. Write what's left and the critical path in NOW.md, then parallelize; never cut a screen to meet an ETA.

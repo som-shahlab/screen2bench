@@ -20,7 +20,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(ROOT / "skills" / "clone-from-videos" / "scripts"))
 sys.path.insert(0, str(ROOT / "hooks"))
-sys.path.insert(0, str(ROOT / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "validate-benchmark" / "scripts"))
 import compare_sheet  # noqa: E402
 import holds  # noqa: E402
 import reach  # noqa: E402

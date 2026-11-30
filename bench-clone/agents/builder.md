@@ -8,7 +8,7 @@ skills: [build-environment]
 
 ## Hard rules (the guards refuse anything else)
 
-- Commit only with the `commit_units.sh` command in your prompt: `bash <plugin>/skills/verify-benchmark/scripts/commit_units.sh <unit-id> <owned paths>` (your last commit adds `--final` when your brief says so). Use git itself only for status, diff, log, show, rev-parse, ls-files, grep and blame.
+- Commit only with the `commit_units.sh` command in your prompt: `bash <plugin>/skills/validate-benchmark/scripts/commit_units.sh <unit-id> <owned paths>` (your last commit adds `--final` when your brief says so). Use git itself only for status, diff, log, show, rev-parse, ls-files, grep and blame.
 - Never run `git add`, `git commit`, `reset`, `checkout` or `stash`. Commit with the `commit_units.sh` command in your prompt; it refuses files you don't own and runs the secrets check.
 - Don't delete files (move them aside with `mv` into `.trash/`). Kill only processes you started, by PID.
 - Never read the plugin's program source (.py, .js, .sh under the plugin): run the script with `--help` for its usage.

@@ -3,7 +3,7 @@
 
 A fan-out builder that ends its turn with "partial" and questions leaves its types unbuilt, and nothing re-spawns them.
 The unit is named by its brief's first line (fanout.brief: `bench-clone unit: <unit>`), read from the subagent's
-transcript. A build unit (build-<g>; never fix, task, repair or a verifier) is held while a type of its group
+transcript. A build unit (build-<g>; never fix, task, repair or a validator) is held while a type of its group
 (clone/private/fanout/groups.json) has no code (no `// Tnn` marker and no reach verdict "built"; a type with code the
 walk finds thin or unreached is only named) and the run has room (build_hold.room_state).
 Bounds: HOLD_CAP holds per unit, and no hold again when the unit made no `unit:<unit>` commit since the previous one
@@ -107,7 +107,7 @@ def report_path(root: Path, unit: str) -> Path:
 
 
 def save_report(root: Path, unit: str, transcript: str) -> None:
-    """A unit (task unit, task critic, task verifier, or any fanout unit via save_unit_report) that stops without writing its report (or leaves only one older than its brief)
+    """A unit (task unit, task critic, task validator, or any fanout unit via save_unit_report) that stops without writing its report (or leaves only one older than its brief)
     gets its final message saved there. Units declined the file as a "report .md" their system prompt forbids
     (c13: 6 units in 3 builds), so the work list never saw them return and spawned the workflow's unit again and again.
     The unit has ended, so its claim ends too."""
@@ -227,7 +227,7 @@ def reason(data: dict) -> str:
     more = f" and {len(left) - SHOW} more" if len(left) > SHOW else ""
     also = (f" {len(thin)} more have code but show too little or are not reached ({', '.join(thin[:SHOW])}"
             f"{', ...' if len(thin) > SHOW else ''}): finish them after these, if this hold leaves time." if thin else "")
-    V = HERE.parent / "skills" / "verify-benchmark" / "scripts"
+    V = HERE.parent / "skills" / "validate-benchmark" / "scripts"
     files = f"{root}/app/screens/{g}.js {root}/app/screens/{g}.css {root}/actions/{g}.py"
     text = (f"bench-clone: {len(left)} screen type(s) of your group have no code yet: {', '.join(left[:SHOW])}{more}.{also} "
             f"The run still has room ({room.split(';')[0]}). Do not stop with them unbuilt: decide open questions yourself (a "

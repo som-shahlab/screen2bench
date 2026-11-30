@@ -151,7 +151,7 @@ def main(argv=None) -> int:
         return 2
     lo, hi = (int(x) for x in a.ports.split("-"))
     jobs = max(1, min(a.jobs, len(ids)))
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'verify-benchmark' / 'scripts'))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'validate-benchmark' / 'scripts'))
     from port_lease import connect_free, lease  # D2: shared with every other check, held until exit
     ports = lease(root, range(lo, hi + 1), jobs, free=connect_free)
     if not ports:

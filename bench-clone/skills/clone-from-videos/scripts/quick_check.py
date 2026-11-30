@@ -67,7 +67,7 @@ def stage_now(root: Path) -> int | None:
         return stage.current(root) if json.loads((root / "clone" / "config.json").read_text()).get("build_mode") == "solo" else None
     except (OSError, ValueError):
         return None
-V = HERE.parents[1] / "verify-benchmark" / "scripts"
+V = HERE.parents[1] / "validate-benchmark" / "scripts"
 RES = re.compile(r"^RESULT: (GREEN|RED|ERROR)\b.*$", re.M)
 
 
@@ -138,7 +138,7 @@ def free_port(cfg: dict, root: Path | None = None) -> int:
     (port_lease: two checks started at once never pick the same port)."""
     lo, hi = ((cfg.get("ports") or {}).get("range") or [3101, 3199])[:2]
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "verify-benchmark" / "scripts"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "validate-benchmark" / "scripts"))
         import port_lease  # noqa: PLC0415
         got = port_lease.lease(root or Path.cwd(), range(int(lo), int(hi) + 1), 1, free=port_lease.connect_free)
         if got:

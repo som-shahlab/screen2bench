@@ -138,14 +138,14 @@ def test_next_names_the_critic_after_the_unit_items_once_a_task_replays(tmp_path
     assert "taskcritic" not in [c[2] for c in sb._ranked(_d(tmp_path, critic_due=0))]
 
 
-# the episode auditor audits agent episodes, which a build never runs (verify-benchmark's episode step spawns it)
+# the episode auditor audits agent episodes, which a build never runs (validate-benchmark's episode step spawns it)
 NOT_A_BUILD_AGENT = {"auditor"}
 
 
 @pytest.mark.parametrize("agent", sorted(p.stem for p in (P / "agents").glob("*.md")))
 def test_every_shipped_agent_has_a_spawn_line_a_script_or_next_prints(agent):
     if agent in NOT_A_BUILD_AGENT:
-        text = "\n".join(p.read_text() for p in (P / "skills" / "verify-benchmark").rglob("*") if p.is_file()
+        text = "\n".join(p.read_text() for p in (P / "skills" / "validate-benchmark").rglob("*") if p.is_file()
                          and p.suffix in (".md", ".py"))
         assert f"bench-clone:{agent}" in text
         return
@@ -316,7 +316,7 @@ def test_the_standard_says_another_records_answer_comes_from_its_screen_facts_no
 @pytest.mark.parametrize("unit", ["fix-g3", "build-g2", "privacy", "repair-s020"])
 def test_every_fanout_unit_that_stops_without_its_report_gets_its_final_message_saved(tmp_path, unit):
     """c14 (0.52.5): builder units declined their report as a "report .md" too (B19 had covered only task units, the
-    critic and the verifier). Any unit with a fanout brief that stops for good gets its final message saved."""
+    critic and the validator). Any unit with a fanout brief that stops for good gets its final message saved."""
     r = _proj(tmp_path)
     (r / "clone" / "private" / "fanout").mkdir(parents=True, exist_ok=True)
     (r / "clone" / "private" / "fanout" / f"{unit}.md").write_text("brief")

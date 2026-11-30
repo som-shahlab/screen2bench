@@ -154,7 +154,7 @@ def test_the_survey_card_lists_the_sheets_and_leaves_the_frames_to_the_units(roo
 
 
 # ---------------------------------------------------------------- C4: long scripts in the foreground
-CHECK_ENV = "cd {root} && python3 /p/bench-clone/skills/verify-benchmark/scripts/check_env.py ."
+CHECK_ENV = "cd {root} && python3 /p/bench-clone/skills/validate-benchmark/scripts/check_env.py ."
 
 
 @pytest.fixture

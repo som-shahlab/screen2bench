@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "bench-clone" / "skills"
 CFV = SKILLS / "clone-from-videos" / "scripts"
 XR = SKILLS / "build-environment" / "scripts"
-sys.path[:0] = [str(CFV), str(XR), str(SKILLS / "verify-benchmark" / "scripts")]
+sys.path[:0] = [str(CFV), str(XR), str(SKILLS / "validate-benchmark" / "scripts")]
 
 RECORDS = [{"name": "Quillon Parkerson"}, {"name": "Dana Price"}, {"account": "40081234"}, {"account": "40095511"},
            {"account": "ZX-77812"}, {"phone": "(650) 321-4567"}, {"organization": "Thessaly Health"},
@@ -34,7 +34,7 @@ def _c19_spare_json(seed, avoid) -> str:
     code = ("import sys, json, datetime as dt; sys.path[:0] = [%r, %r]; import surrogates as s19; "
             "R = json.loads(sys.argv[1]); sg = s19.Surrogates(int(sys.argv[2]), dt.date(2026, 1, 15), "
             "avoid=set(json.loads(sys.argv[3]))); sg.run(R); print(json.dumps(sg.spare(R), indent=1))"
-            ) % (str(s / "build-environment" / "scripts"), str(s / "verify-benchmark" / "scripts"))
+            ) % (str(s / "build-environment" / "scripts"), str(s / "validate-benchmark" / "scripts"))
     r = subprocess.run([sys.executable, "-c", code, json.dumps(RECORDS), str(seed), json.dumps(sorted(avoid))],
                        capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
                                                             "PYTHONHASHSEED": "0"})

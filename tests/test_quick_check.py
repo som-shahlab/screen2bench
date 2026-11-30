@@ -408,7 +408,7 @@ def test_metrics_reads_the_look_mean_and_text_coverage_lines():
     assert quick_check.metrics(["walk_golden: GREEN"]) == {}
 
 
-V = SCRIPTS.parents[1] / "verify-benchmark" / "scripts"
+V = SCRIPTS.parents[1] / "validate-benchmark" / "scripts"
 CONTRACT_PY = r'''import sys
 from pathlib import Path
 cmd = sys.argv[1]
@@ -556,7 +556,7 @@ def test_the_check_tasks_call_quick_check_makes_parses(tmp_path):
     for lst in calls:
         args = [e.value if isinstance(e, _ast.Constant) else "http://127.0.0.1:9" for e in lst.elts[2:]]
         (tmp_path / "clone" / "tasks").mkdir(parents=True, exist_ok=True)
-        r = subprocess.run([sys.executable, str(Path(quick_check.__file__).parents[2] / "verify-benchmark" / "scripts"
+        r = subprocess.run([sys.executable, str(Path(quick_check.__file__).parents[2] / "validate-benchmark" / "scripts"
                                                 / "check_tasks.py"), *args], cwd=tmp_path, capture_output=True,
                            text=True, timeout=60)
         # check_tasks' own die() also exits 2, so argparse is told apart by its usage/error text

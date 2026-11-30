@@ -10,7 +10,7 @@ from pathlib import Path
 from test_fanout import BC, fanout, git, proj  # noqa: F401  (the fan-out fixture: 6 types, routes /pa../pf)
 from test_commit_units import cu, proj as cu_proj  # noqa: F401  (a project with the personal-data hooks installed)
 
-V = BC / "skills" / "verify-benchmark" / "scripts"
+V = BC / "skills" / "validate-benchmark" / "scripts"
 HINT = ("an agent cannot see it. Check the exact visible text (or label), or that an earlier step opens the screen it "
         "is on")
 

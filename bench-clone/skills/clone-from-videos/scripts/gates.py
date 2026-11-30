@@ -3,7 +3,7 @@
 quick_check).
 
   server        the app starts (CONTRACT.json `start`) and answers /__bench/state;
-  check_env     it resets and is deterministic (verify-benchmark check_env.py);
+  check_env     it resets and is deterministic (validate-benchmark check_env.py);
   ship          the committed tree is fit to ship (ship_check.sh: no never-ship path tracked, no pasted recording
                 frame, no API key or secret in the tree or its history; a dirty tree is RED: commit).
 The request's own task check is a to-do, not a gate; its result is clone/evidence/validate.txt (stage.VALIDATE_CMD).

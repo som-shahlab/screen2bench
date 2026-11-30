@@ -14,7 +14,7 @@ HOOK = BC / "hooks" / "subagent_stop.py"
 SKILL = BC / "skills" / "clone-from-videos"
 sys.path.insert(0, str(BC / "hooks"))
 sys.path.insert(0, str(SKILL / "scripts"))
-sys.path.insert(0, str(BC / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(BC / "skills" / "validate-benchmark" / "scripts"))
 import fanout  # noqa: E402
 import holds  # noqa: E402
 

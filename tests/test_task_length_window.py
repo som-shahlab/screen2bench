@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
-sys.path.insert(0, str(BC / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(BC / "skills" / "validate-benchmark" / "scripts"))
 import check_tasks as ct  # noqa: E402
 
 

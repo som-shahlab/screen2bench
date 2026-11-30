@@ -11,7 +11,7 @@ import pytest
 BC = Path(__file__).resolve().parents[1] / "bench-clone"
 sys.path.insert(0, str(BC / "hooks"))
 sys.path.insert(0, str(BC / "skills" / "clone-from-videos" / "scripts"))
-sys.path.insert(0, str(BC / "skills" / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(BC / "skills" / "validate-benchmark" / "scripts"))
 import build_hold  # noqa: E402
 import fanout  # noqa: E402
 import holds  # noqa: E402
@@ -154,7 +154,7 @@ def test_tasks_mode_writes_one_verifier_brief_with_absolute_script_paths(proj, c
     b = (proj / "clone" / "private" / "fanout" / "verify-tasks.md").read_text()
     assert str(fanout.V / "walk_golden.py") in b and str(fanout.V / "check_tasks.py") in b and "--port 9131" in b
     assert "Never edit app code" in b and "${" not in b
-    assert "subagent_type bench-clone:verifier" in capsys.readouterr().out
+    assert "subagent_type bench-clone:validator" in capsys.readouterr().out
 
 
 def test_types_of_one_page_are_built_by_one_unit(proj):
@@ -217,10 +217,10 @@ def test_a_screen_write_while_builders_run_uncommitted_never_asks_to_spawn_them_
 
 
 def test_the_lead_cannot_write_the_verifier_report_itself(proj):
-    """The verifier DONE gap only checks that the report exists, so the lead may not write the report itself."""
+    """The validator DONE gap only checks that the report exists, so the lead may not write the report itself."""
     rep = {"file_path": str(proj / "clone" / "notes" / "reports" / "verify-tasks.md"), "content": "ok"}
     why = look_guard.tool_refusal("Write", rep, str(proj), proj)
-    assert why and "verifier agent's report" in why and "--tasks" in why
+    assert why and "validator agent's report" in why and "--tasks" in why
     assert look_guard.tool_refusal("Write", rep, str(proj), proj, subagent=True) is None
 
 

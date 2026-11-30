@@ -73,7 +73,7 @@ measures the same thing twice.
    while it runs), write that task yourself; never drop the work or bend the task around the gap. Keep building screens while they work: builders replay
    their goldens in parallel and take every step's name from names.py. A task you write yourself follows the
    same brief (agents/task-builder.md).
-4. **Check.** A task ships on `python3 ${CLAUDE_PLUGIN_ROOT}/skills/verify-benchmark/scripts/check_tasks.py --task <id> --ship`
+4. **Check.** A task ships on `python3 ${CLAUDE_PLUGIN_ROOT}/skills/validate-benchmark/scripts/check_tasks.py --task <id> --ship`
    GREEN (static checks, task_lint, one golden replay). Neither `--ship` nor `--quick` is the task check: after the last task commit (and the last screen commit, since a
    renamed label breaks goldens) run the full `check_tasks.py` in the background: it replays wrong runs of every task
    (each saving step left out, other text, the next option, the neighbouring same-named control, another record) and

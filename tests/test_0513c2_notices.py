@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "bench-clone" / "skills"
 sys.path.insert(0, str(ROOT / "clone-from-videos" / "scripts"))
-sys.path.insert(0, str(ROOT / "verify-benchmark" / "scripts"))
+sys.path.insert(0, str(ROOT / "validate-benchmark" / "scripts"))
 import brief  # noqa: E402
 import draft_tasks as dt  # noqa: E402
 
