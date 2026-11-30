@@ -297,7 +297,7 @@ uses your git credentials (for example `gh auth login`). From a local checkout, 
 
 ## How it works
 
-A build runs in three stages: (1) recording processing, (2) environment reconstruction and (3) task generation.
+A build runs in three stages: (1) recording processing, (2) environment reconstruction and (3) task generation and validation.
 The Claude Code session orchestrates: it follows the skills' playbook, delegates work to specialized agents, and
 runs scripts for everything that needs no model, such as frame extraction, browser replay, crawling and
 environment checks. It starts writing tasks while the critics review the screens. In a single-session build, hooks
@@ -515,7 +515,7 @@ the builds themselves and the per-pair results are not part of this release.
 ## Limits
 
 - **The whole framework was tested, not each part.** The paper compares the complete plugin with Claude Code alone;
-  it does not isolate what each component, such as the critic and verifier agents, contributes.
+  it does not isolate what each component, such as the critic and validation agents, contributes.
 - **Video shows only what happened.** Hover states, keyboard shortcuts and timing are not visible in a recording.
   The build decides them and lists each under *Open questions*.
 - **Rubric evals need a harness.** The bundled scripts skip `llm_judge` evals. Score them with a harness that runs

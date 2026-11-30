@@ -330,7 +330,7 @@ def test_status_creates_now_md(proj):
 
 
 # ------------------------------------------------------------------------------------------ intake from the request
-REQUEST = Path(__file__).resolve().parent / "fixtures" / "request_plugin_quick.txt"  # the A/B plugin-arm prompt, verbatim
+REQUEST = Path(__file__).resolve().parent / "fixtures" / "request_plugin_quick.txt"  # a development request, not the paper's construction request
 
 
 def test_prompt_intake_derives_config_from_the_request_alone(proj):

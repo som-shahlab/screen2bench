@@ -104,8 +104,8 @@ Its step replay also carries near-verbatim copies of `run_episode.py`'s hit-test
 locator order (in the plugin since 2026-10-15; the validator file dates from 2026-11-11).
 
 ## History
-Comments and changelog lines naming the evaluation suite were removed in 0.48.1 ("for publication"). The full history,
-including those lines, is in the repository's git log.
+Comments and changelog lines naming the evaluation suite were removed in 0.48.1 ("for publication"). The public history
+starts at 0.56.2; earlier history is not published.
 
 ## 0.52.0 (the 0.51.3-clean2 line, clean2.0 to clean2.8; scored for an earlier draft of the paper)
 Every change in this line was designed from a per-row loss ledger of scored builds on the three HealthAdminBench apps,
