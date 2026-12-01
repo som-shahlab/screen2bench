@@ -110,10 +110,10 @@ def test_no_build_unit_is_told_to_hide_values(tmp_path):
 def test_version_and_descriptions():
     plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
-    assert plugin["version"] == market["metadata"]["version"] == "0.59.2"
+    assert plugin["version"] == market["metadata"]["version"] == "0.59.3"
     assert "de-identified" not in plugin["description"] and "de-identified" not in json.dumps(market)
     raw = (REPO / "CHANGELOG.md").read_text()
-    assert re.search(r"^## (\S+)", raw, re.M).group(1) == "0.59.2"
+    assert re.search(r"^## (\S+)", raw, re.M).group(1) == "0.59.3"
     log = " ".join(raw.split())
     assert "with the personal-data hiding removed: recorded values ship verbatim." in log
     for change in ("the DONE hold reads the gates result (server, check_env, ship)", '"data value" is no longer a critic close reason',

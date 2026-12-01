@@ -6,7 +6,7 @@ A multi-agent orchestrator, packaged as the Claude Code plugin `bench-clone`, th
 environments and generates verifiable evaluation tasks from screen recordings.
 
 [![arXiv](https://img.shields.io/badge/arXiv-2611.39246-b31b1b?style=flat-square)](https://arxiv.org/abs/2611.39246)
-[![version](https://img.shields.io/badge/version-0.59.2-1f6feb?style=flat-square)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.59.3-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
 [![license](https://img.shields.io/badge/license-MIT-555555?style=flat-square)](LICENSE)
@@ -281,9 +281,8 @@ stopped.
 To run and audit agent episodes on the finished clone, use `/bench-clone:validate-benchmark`.
 
 To check the install, open a new session: `/bench-clone:clone-from-videos` should resolve, and
-`bench-clone:builder` should be listed among the agent types. While the repository is private, `marketplace add`
-uses your git credentials (for example `gh auth login`). From a local checkout, run
-`claude plugin marketplace add /path/to/checkout` instead.
+`bench-clone:builder` should be listed among the agent types. To install from a local checkout instead, run
+`claude plugin marketplace add /path/to/checkout`.
 
 ### Requirements
 
@@ -507,7 +506,8 @@ the builds themselves and the per-pair results are not part of this release.
   Python file is the same code apart from comments, docstrings and the `pass` lines that stand in for some docstrings
   (checked by comparing syntax trees; the frozen tree is not part of this repository).
 - **0.59.2.** Renames the `verify-benchmark` skill to `validate-benchmark` and the `verifier` agent to `validator`,
-  the names the paper uses, and no check or threshold changes; the scored builds ran the old names.
+  the names the paper uses, and no check or threshold changes; the scored builds ran the old names. 0.59.3 changes only
+  the install notes, which no longer assume a private repository.
 - **0.59.0 and 0.59.1.** 0.59.0 removes the personal-data hiding (the replacement data, the personal-data scans and
   holds, and the `phi-reviewer` agent), so recorded values ship verbatim. 0.59.1 fixes three checks that reported
   working screens as missing. 0.57 and 0.58 were development versions and were never released.

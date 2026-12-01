@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.59.3
+
+0.59.2 with install notes that no longer assume a private repository; no instruction, hook, script, check or
+threshold changes.
+
+- `README.md` and `bench-clone/README.md` drop the note on installing while the repository is private and say how to
+  install from a local checkout.
+
 ## 0.59.2
 
 0.59.1 with two names changed to the ones the paper uses; no check or threshold changes. The paper's results were

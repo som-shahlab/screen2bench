@@ -140,3 +140,7 @@ builds the paper reports, so its results are in-sample for this version too.
 0.59.2 renames the `verify-benchmark` skill to `validate-benchmark` and the `verifier` agent to `validator`, the names
 the paper uses. Instructions change only in these two names, and no check or threshold changes; the frozen tree above
 matches 0.59.1, not 0.59.2.
+
+## 0.59.3
+0.59.3 is 0.59.2 with install notes that no longer assume a private repository; no instruction, hook, script, check
+or threshold changes.
