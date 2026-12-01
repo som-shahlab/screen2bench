@@ -12,6 +12,7 @@
     "environment-cloning",
     "evaluation"
   ],
+  "license": "MIT",
   "homepage": "https://github.com/som-shahlab/screen2bench",
   "repository": "https://github.com/som-shahlab/screen2bench"
 }

@@ -8,7 +8,7 @@ environments and generates verifiable evaluation tasks from screen recordings.
 [![version](https://img.shields.io/badge/version-0.59.2-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
-[![license](https://img.shields.io/badge/license-all%20rights%20reserved-555555?style=flat-square)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-555555?style=flat-square)](LICENSE)
 
 [Results](#results) &nbsp;·&nbsp; [Quick start](#quick-start) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp;
 [What you get](#what-you-get) &nbsp;·&nbsp; [Inside the plugin](#inside-the-plugin) &nbsp;·&nbsp;
@@ -549,4 +549,4 @@ The citation will be added here when the paper is public. Until then, cite the s
 
 ## License
 
-All rights reserved. Shared privately for research collaboration; see [LICENSE](LICENSE).
+Released under the MIT License; see [LICENSE](LICENSE).
