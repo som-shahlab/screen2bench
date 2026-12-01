@@ -19,8 +19,7 @@ claude plugin marketplace add som-shahlab/screen2bench
 claude plugin install bench-clone@bench-clone
 ```
 
-While the repository is private, `marketplace add` uses your git credentials (for example `gh auth login`). From a
-local checkout, run `claude plugin marketplace add /path/to/checkout` instead.
+To install from a local checkout instead, run `claude plugin marketplace add /path/to/checkout`.
 
 **Check.** In a new session, `/bench-clone:clone-from-videos` must resolve and `bench-clone:builder` must appear among
 the agent types. After editing the plugin, run `/reload-plugins` (or restart).
