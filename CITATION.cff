@@ -7,6 +7,7 @@ authors:
     given-names: Yash
 version: 0.59.2
 date-released: 2026-11-29
+license: MIT
 repository-code: "https://github.com/som-shahlab/screen2bench"
 keywords:
   - benchmark
