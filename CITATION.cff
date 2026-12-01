@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use Screen2Bench (the bench-clone plugin), please cite it as below."
+message: "If you use Screen2Bench (the bench-clone plugin), please cite the paper below."
 title: "Screen2Bench (bench-clone): a Claude Code plugin that turns screen recordings of a web app into a benchmark environment for computer-use agents"
 type: software
 authors:
@@ -16,3 +16,21 @@ keywords:
   - environment cloning
   - evaluation
   - Claude Code plugin
+preferred-citation:
+  type: generic
+  title: "Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks"
+  authors:
+    - family-names: Maheshwari
+      given-names: Yash
+    - family-names: Dhole
+      given-names: Kaustubh D.
+    - family-names: Bedi
+      given-names: Suhana
+    - family-names: Shah
+      given-names: Nigam H.
+  year: 2026
+  url: "https://arxiv.org/abs/2611.39246"
+  identifiers:
+    - type: other
+      value: "arXiv:2611.39246"
+      description: arXiv identifier (primary class cs.MA)

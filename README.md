@@ -5,6 +5,7 @@
 A multi-agent orchestrator, packaged as the Claude Code plugin `bench-clone`, that reconstructs interactive
 environments and generates verifiable evaluation tasks from screen recordings.
 
+[![arXiv](https://img.shields.io/badge/arXiv-2611.39246-b31b1b?style=flat-square)](https://arxiv.org/abs/2611.39246)
 [![version](https://img.shields.io/badge/version-0.59.2-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-555555?style=flat-square)](#quick-start)
 [![Python](https://img.shields.io/badge/python-3.11%2B-555555?style=flat-square)](#requirements)
@@ -34,8 +35,8 @@ outcome deterministic checks verify in that state.
 It needs no access to the original application: no source code, no URL, no installation and no login. You must be
 authorized to reconstruct and use the application you record.
 
-Paper: *Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks* (link added when the
-preprint is public).
+Paper: [*Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks*](https://arxiv.org/abs/2611.39246)
+(arXiv:2611.39246).
 
 ## Challenges, mechanisms and measures
 
@@ -535,15 +536,17 @@ the builds themselves and the per-pair results are not part of this release.
 
 ## Citation
 
-The citation will be added here when the paper is public. Until then, cite the software release with
-[CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
+If you use Screen2Bench, please cite the paper:
 
 ```bibtex
-@article{screen2bench2026,
-  title   = {Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks},
-  author  = {TBD},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2026}
+@misc{maheshwari2026screen2benchscreenrecordingsfaithful,
+      title={Screen2Bench: From Screen Recordings to Faithful and Verifiable Computer-Use Benchmarks},
+      author={Yash Maheshwari and Kaustubh D. Dhole and Suhana Bedi and Nigam H. Shah},
+      year={2026},
+      eprint={2611.39246},
+      archivePrefix={arXiv},
+      primaryClass={cs.MA},
+      url={https://arxiv.org/abs/2611.39246},
 }
 ```
 
